@@ -69,33 +69,40 @@
     <!-- Center Announcements (Death / Round Over / Reload) -->
     <div id="centerBanner" class="hidden"></div>
 
-    <!-- Bottom Left: Health & Team -->
+    <!-- Bottom Left: Health, Posture & Team -->
     <div class="hud-bottom-left">
       <div class="hp-panel">
         <span class="hp-icon">+</span>
         <span id="hpValue">100</span>
         <div class="hp-bar-bg"><div id="hpBar"></div></div>
       </div>
-      <div class="team-pill" id="myTeamBadge">CT 保卫者</div>
+      <div class="status-pills">
+        <div class="team-pill" id="myTeamBadge">CT 保卫者</div>
+        <div class="posture-pill" id="postureBadge"><kbd>C</kbd>/<kbd>Ctrl</kbd> 站立</div>
+      </div>
     </div>
 
-    <!-- Bottom Right: Weapon & Ammo -->
+    <!-- Bottom Right: Weapon Slots, Reload Prompt & Ammo -->
     <div class="hud-bottom-right">
       <div class="weapon-slots">
-        <span class="slot active" data-slot="1">1 主武器</span>
-        <span class="slot" data-slot="2">2 沙鹰</span>
-        <span class="slot" data-slot="3">3 军刀</span>
-        <span class="slot" data-slot="4">4 手雷</span>
-        <span class="slot" data-slot="5">5 烟雾弹</span>
-        <span class="slot" data-slot="6">6 闪光弹</span>
+        <span class="slot active" data-slot="1"><kbd>1</kbd> 主武器</span>
+        <span class="slot" data-slot="2"><kbd>2</kbd> 沙鹰</span>
+        <span class="slot" data-slot="3"><kbd>3</kbd> 军刀</span>
+        <span class="slot" data-slot="4"><kbd>4</kbd> 手雷</span>
+        <span class="slot" data-slot="5"><kbd>5</kbd> 烟雾</span>
+        <span class="slot" data-slot="6"><kbd>6</kbd> 闪光</span>
       </div>
       <div class="ammo-panel">
-        <div id="weaponName">M4A1-S 消音步枪</div>
+        <div class="ammo-top-row">
+          <span id="reloadKeyHint" class="reload-key-hint"><kbd>R</kbd> 手动换弹</span>
+          <span id="weaponName">M4A1-S 消音步枪</span>
+        </div>
         <div class="ammo-counts">
           <span id="ammoClip">30</span>
           <span class="ammo-sep">/</span>
           <span id="ammoReserve">90</span>
         </div>
+        <div id="reloadBarWrap" class="reload-bar-wrap hidden"><div id="reloadBarFill"></div></div>
       </div>
     </div>
 
@@ -107,7 +114,7 @@
 
     <!-- Controls Hint -->
     <div class="controls-hint">
-      WASD 移动 · 空格 跳 · C 蹲 · R 换弹 · 1-3 枪刀 · 4 手雷 · 5 烟雾 · 6 闪光(左远抛/右近抛) · 右键 倍镜 · Tab 战绩 · B 换枪
+      WASD 移动 · 空格 跳 · C 切换蹲/Ctrl 按住蹲 · R 手动换弹 · 1-6/滚轮/Q 切武器 · 右键 倍镜 · Tab 战绩 · B 换枪/邀请
     </div>
   </div>
 
@@ -142,13 +149,82 @@
     <div class="lobby-card">
       <div class="lobby-badge">WEBGL2 PROCEDURAL FPS · ZERO ASSETS</div>
       <h1 class="lobby-title">HTML CS <span class="accent">运输船</span></h1>
-      <p class="lobby-sub">全手绘 3D 光影场景 · 局域网实时联机对战</p>
+      <p class="lobby-sub">全手绘 3D 光影场景 · 单机 AI / 局域网房主联机</p>
 
-      <div class="lan-banner">
-        <span class="lan-dot" id="connDot"></span>
-        <span id="lanAddressText">正在连接局域网服务器...</span>
+      <!-- Active Room Host Invite Bar (shown once in a LAN room) -->
+      <div id="hostInviteBox" class="host-invite-box hidden">
+        <div class="hi-top">
+          <span class="hi-badge" id="roomRoleBadge">房主</span>
+          <span id="roomCodeLabel">房间号: ----</span>
+        </div>
+        <div class="hi-url-row">
+          <input id="inviteUrlInput" type="text" readonly />
+          <button id="btnCopyInvite" class="mini-btn accent-btn">复制地址</button>
+        </div>
+        <div class="hi-hint">将上方局域网地址发给同一 Wi-Fi 下的好友，粘贴打开即可直接加入本房间</div>
       </div>
 
+      <!-- Mode Tabs: Single Player vs LAN -->
+      <div class="mode-tabs" id="modeTabs">
+        <button class="mode-tab active" data-mode="solo">单机游戏</button>
+        <button class="mode-tab" data-mode="lan">局域网联机</button>
+      </div>
+
+      <!-- LAN Sub-panel (Create Host vs Join Room) -->
+      <div id="lanPanel" class="lan-panel hidden">
+        <div class="lan-subtabs" id="lanSubTabs">
+          <button class="sub-tab active" data-action="create">创建游戏 (房主)</button>
+          <button class="sub-tab" data-action="join">加入游戏</button>
+        </div>
+
+        <div class="lan-banner">
+          <span class="lan-dot" id="connDot"></span>
+          <span id="lanAddressText">正在检测局域网服务...</span>
+        </div>
+
+        <!-- Create Room View -->
+        <div id="lanCreateView">
+          <div id="serverNotRunningBox" class="warn-box hidden">
+            <div class="warn-title">本地局域网服务未启动</div>
+            <div class="warn-desc">浏览器安全限制本地 HTML 无法直接监听端口。请双击目录中的 <b>启动局域网CS.command</b>（Mac）或 <b>启动局域网CS.bat</b>（Win）自动启动服务，或终端运行：</div>
+            <div class="warn-cmd-row">
+              <code>node server.js</code>
+              <button id="btnCopyCmd" class="mini-btn">复制命令</button>
+              <button id="btnRetryServer" class="mini-btn accent-btn">重新检测</button>
+            </div>
+          </div>
+          <div class="form-row">
+            <label>房间名称</label>
+            <input id="roomNameInput" type="text" maxlength="24" value="运输船开黑房" placeholder="输入房间名" />
+          </div>
+          <div class="form-row">
+            <label>回合目标击杀数</label>
+            <div class="btn-group" id="winScoreSelect">
+              <button class="choice-btn" data-score="20">20 杀</button>
+              <button class="choice-btn active" data-score="40">40 杀</button>
+              <button class="choice-btn" data-score="60">60 杀</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Join Room View -->
+        <div id="lanJoinView" class="hidden">
+          <div class="form-row">
+            <label>房主局域网地址 / 邀请链接</label>
+            <div class="hi-url-row">
+              <input id="joinHostInput" type="text" placeholder="例如 192.168.1.5:3000 或粘贴邀请链接" />
+              <button id="btnRefreshRooms" class="mini-btn accent-btn">连接/刷新</button>
+            </div>
+          </div>
+          <div class="form-row">
+            <label>房间号 (选填，留空自动加入首个房间)</label>
+            <input id="joinCodeInput" type="text" maxlength="8" placeholder="例如 8421" />
+          </div>
+          <div id="roomListBox" class="room-list"></div>
+        </div>
+      </div>
+
+      <!-- Common Player Settings -->
       <div class="form-row">
         <label>玩家昵称</label>
         <input id="playerName" type="text" maxlength="16" value="特种兵01" placeholder="输入你的代号" />
@@ -171,15 +247,17 @@
         </div>
       </div>
 
-      <div class="form-row">
+      <div class="form-row" id="botSliderRow">
         <label>AI 电脑补位 (每队: <span id="botCountVal">3</span> 人)</label>
         <input id="botCountSlider" type="range" min="0" max="5" value="3" />
       </div>
 
-      <button id="btnPlay" class="play-btn">进入运输船战场</button>
+      <div id="lobbyError" class="lobby-error hidden"></div>
 
-      <div class="lobby-footer">
-        局域网好友在同一 Wi-Fi 下打开上方地址即可同图联机对战
+      <button id="btnPlay" class="play-btn">开始单机实战</button>
+
+      <div class="lobby-footer" id="lobbyFooter">
+        单机模式零依赖离线即玩 · 切换上方「局域网联机」可创建房间邀请好友
       </div>
     </div>
   </div>

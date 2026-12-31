@@ -450,6 +450,54 @@
     return { vao, count: idx.length };
   }
 
+  function createTaperedCylMesh(gl, segs, topRatio) {
+    // Tapered frustum cylinder along Y (-0.5..0.5): bottom radius 0.5, top radius 0.5 * topRatio
+    const verts = [];
+    const idx = [];
+    const rB = 0.5, rT = 0.5 * topRatio;
+    const slope = (rB - rT);
+    const nLen = Math.hypot(1, slope);
+    const nySide = slope / nLen, nrSide = 1 / nLen;
+    for (let i = 0; i <= segs; i++) {
+      const u = i / segs;
+      const a = u * Math.PI * 2;
+      const ca = Math.cos(a), sa = Math.sin(a);
+      verts.push(ca * rB, -0.5, sa * rB, ca * nrSide, nySide, sa * nrSide, u, 0);
+      verts.push(ca * rT,  0.5, sa * rT, ca * nrSide, nySide, sa * nrSide, u, 1);
+    }
+    for (let i = 0; i < segs; i++) {
+      const k = i * 2;
+      idx.push(k, k + 1, k + 2, k + 1, k + 3, k + 2);
+    }
+    const topC = verts.length / 8;
+    verts.push(0, 0.5, 0, 0, 1, 0, 0.5, 0.5);
+    for (let i = 0; i <= segs; i++) {
+      const a = (i / segs) * Math.PI * 2;
+      verts.push(Math.cos(a) * rT, 0.5, Math.sin(a) * rT, 0, 1, 0, 0.5, 0.5);
+    }
+    for (let i = 0; i < segs; i++) idx.push(topC, topC + 1 + i + 1, topC + 1 + i);
+    const botC = verts.length / 8;
+    verts.push(0, -0.5, 0, 0, -1, 0, 0.5, 0.5);
+    for (let i = 0; i <= segs; i++) {
+      const a = (i / segs) * Math.PI * 2;
+      verts.push(Math.cos(a) * rB, -0.5, Math.sin(a) * rB, 0, -1, 0, 0.5, 0.5);
+    }
+    for (let i = 0; i < segs; i++) idx.push(botC, botC + 1 + i, botC + 1 + i + 1);
+    const vao = gl.createVertexArray();
+    gl.bindVertexArray(vao);
+    const vbo = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, vbo);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(verts), gl.STATIC_DRAW);
+    const ebo = gl.createBuffer();
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ebo);
+    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(idx), gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 32, 0);
+    gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 32, 12);
+    gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 2, gl.FLOAT, false, 32, 24);
+    gl.bindVertexArray(null);
+    return { vao, count: idx.length };
+  }
+
   function createOceanMesh(gl, size, segs, yLevel) {
     const verts = [];
     const idx = [];
@@ -542,9 +590,17 @@
       this.fxProg = compileProgram(gl, FX_VS, FX_FS);
 
       this.boxMesh = createBoxMesh(gl);
-      this.sphereMesh = createSphereMesh(gl, 10, 14);
-      this.cylMesh = createCylinderMesh(gl, 14);
-      this.meshes = { box: this.boxMesh, sphere: this.sphereMesh, cyl: this.cylMesh };
+      this.sphereMesh = createSphereMesh(gl, 12, 16);
+      this.cylMesh = createCylinderMesh(gl, 16);
+      this.taperUpMesh = createTaperedCylMesh(gl, 14, 0.72);   // narrower at top (calves/forearms)
+      this.taperDownMesh = createTaperedCylMesh(gl, 14, 1.28); // wider at top (torso/thighs)
+      this.meshes = {
+        box: this.boxMesh,
+        sphere: this.sphereMesh,
+        cyl: this.cylMesh,
+        taperUp: this.taperUpMesh,
+        taperDown: this.taperDownMesh,
+      };
       this.oceanMesh = createOceanMesh(gl, 420, 48, -3.8);
       this.emptyVao = gl.createVertexArray();
       this._boundVao = null;
@@ -796,11 +852,12 @@
       gl.depthMask(false);
     }
 
-    drawFXBox(modelMat, rgba) {
+    drawFXBox(modelMat, rgba, shape) {
       const gl = this.gl;
+      const mesh = this._bindMesh(shape || 'box');
       gl.uniformMatrix4fv(this.uFX.uModel, false, modelMat);
       gl.uniform4fv(this.uFX.uColor, rgba);
-      gl.drawElements(gl.TRIANGLES, this.boxMesh.count, gl.UNSIGNED_SHORT, 0);
+      gl.drawElements(gl.TRIANGLES, mesh.count, gl.UNSIGNED_SHORT, 0);
     }
 
     endFXPass() {

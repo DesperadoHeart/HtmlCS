@@ -43,14 +43,189 @@ html, body {
 }
 
 .lobby-card {
-  width: 440px;
-  max-width: 92vw;
-  padding: 28px 30px;
+  width: 468px;
+  max-width: 94vw;
+  max-height: 92vh;
+  overflow-y: auto;
+  padding: 24px 26px;
   border-radius: 14px;
-  background: rgba(13, 21, 32, 0.84);
+  background: rgba(13, 21, 32, 0.88);
   backdrop-filter: blur(14px);
   border: 1px solid rgba(130, 175, 220, 0.24);
   box-shadow: 0 24px 60px rgba(0, 0, 0, 0.6);
+}
+
+.mode-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-bottom: 14px;
+  padding: 4px;
+  border-radius: 10px;
+  background: rgba(7, 13, 22, 0.72);
+  border: 1px solid rgba(130, 175, 220, 0.16);
+}
+.mode-tab {
+  padding: 9px 10px;
+  border: none;
+  border-radius: 7px;
+  background: transparent;
+  color: #8fa6bc;
+  font-size: 13.5px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: all 0.15s;
+}
+.mode-tab.active {
+  background: linear-gradient(135deg, rgba(46, 125, 210, 0.55), rgba(66, 153, 225, 0.35));
+  color: #fff;
+  box-shadow: 0 2px 10px rgba(46, 125, 210, 0.28);
+}
+
+.lan-panel {
+  padding: 12px;
+  margin-bottom: 14px;
+  border-radius: 10px;
+  background: rgba(10, 18, 29, 0.72);
+  border: 1px solid rgba(99, 179, 237, 0.22);
+}
+.lan-subtabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+.sub-tab {
+  padding: 7px 8px;
+  border-radius: 7px;
+  border: 1px solid rgba(150, 185, 220, 0.18);
+  background: rgba(20, 32, 46, 0.65);
+  color: #9fb3c8;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.sub-tab.active {
+  border-color: #f6ad55;
+  background: rgba(246, 173, 85, 0.22);
+  color: #fff;
+}
+
+.host-invite-box {
+  padding: 11px 12px;
+  margin-bottom: 14px;
+  border-radius: 10px;
+  background: rgba(24, 52, 78, 0.65);
+  border: 1px solid rgba(99, 179, 237, 0.45);
+}
+.hi-top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 7px;
+  font-size: 12.5px;
+  font-weight: 800;
+  color: #e2f0ff;
+}
+.hi-badge {
+  padding: 2px 7px;
+  border-radius: 4px;
+  background: #e07a24;
+  color: #fff;
+  font-size: 11px;
+}
+.hi-url-row {
+  display: flex;
+  gap: 6px;
+}
+.hi-url-row input {
+  flex: 1;
+  min-width: 0;
+  padding: 7px 10px;
+  border-radius: 7px;
+  border: 1px solid rgba(150, 185, 220, 0.28);
+  background: rgba(8, 14, 22, 0.85);
+  color: #90cdf4;
+  font-size: 12px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+.hi-hint {
+  margin-top: 6px;
+  font-size: 11px;
+  color: #9fb3c8;
+}
+
+.mini-btn {
+  padding: 7px 11px;
+  border-radius: 7px;
+  border: 1px solid rgba(150, 185, 220, 0.25);
+  background: rgba(30, 48, 68, 0.9);
+  color: #e2edf8;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.mini-btn.accent-btn {
+  background: #2b6cb0;
+  border-color: #63b3ed;
+  color: #fff;
+}
+.mini-btn:hover { filter: brightness(1.12); }
+
+.warn-box {
+  padding: 10px 11px;
+  margin-bottom: 12px;
+  border-radius: 8px;
+  background: rgba(155, 44, 44, 0.22);
+  border: 1px solid rgba(252, 129, 129, 0.45);
+  font-size: 12px;
+}
+.warn-title { font-weight: 800; color: #feb2b2; margin-bottom: 4px; }
+.warn-desc { color: #e2e8f0; line-height: 1.45; margin-bottom: 8px; }
+.warn-cmd-row { display: flex; align-items: center; gap: 6px; }
+.warn-cmd-row code {
+  flex: 1;
+  padding: 5px 8px;
+  border-radius: 5px;
+  background: rgba(0,0,0,0.45);
+  color: #f6e05e;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+.room-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 120px;
+  overflow-y: auto;
+  margin-bottom: 6px;
+}
+.room-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 7px 10px;
+  border-radius: 7px;
+  background: rgba(18, 30, 44, 0.85);
+  border: 1px solid rgba(130, 175, 220, 0.22);
+  font-size: 12px;
+}
+.room-empty {
+  text-align: center;
+  padding: 8px;
+  font-size: 11.5px;
+  color: #7e95ab;
+}
+
+.lobby-error {
+  margin: 6px 0;
+  padding: 7px 10px;
+  border-radius: 7px;
+  background: rgba(229, 62, 62, 0.22);
+  border: 1px solid rgba(252, 129, 129, 0.5);
+  color: #fed7d7;
+  font-size: 12px;
 }
 
 .lobby-badge {
@@ -361,6 +536,12 @@ html, body {
 .hp-bar-bg { width: 110px; height: 8px; border-radius: 4px; background: rgba(255,255,255,0.14); overflow: hidden; }
 #hpBar { width: 100%; height: 100%; background: linear-gradient(90deg, #38a169, #68d391); transition: width 0.12s; }
 
+.status-pills {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
 .team-pill {
   align-self: flex-start;
   padding: 4px 10px;
@@ -369,6 +550,35 @@ html, body {
   font-weight: 800;
   background: rgba(46, 125, 210, 0.45);
   border: 1px solid rgba(99, 179, 237, 0.5);
+}
+
+.posture-pill {
+  padding: 4px 10px;
+  border-radius: 6px;
+  font-size: 11.5px;
+  font-weight: 700;
+  background: rgba(16, 26, 40, 0.72);
+  border: 1px solid rgba(160, 195, 230, 0.25);
+  color: #cbd5e0;
+  transition: all 0.12s;
+}
+.posture-pill.crouching {
+  background: rgba(237, 137, 54, 0.38);
+  border-color: #f6ad55;
+  color: #fff;
+}
+
+kbd {
+  display: inline-block;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.16);
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 10.5px;
+  font-weight: 800;
+  color: #fff;
+  line-height: 1.25;
 }
 
 .hud-bottom-right {
@@ -385,25 +595,60 @@ html, body {
   gap: 6px;
 }
 .weapon-slots .slot {
-  padding: 4px 9px;
+  padding: 4px 8px;
   border-radius: 5px;
   font-size: 11px;
   font-weight: 700;
-  background: rgba(10, 18, 28, 0.65);
+  background: rgba(10, 18, 28, 0.72);
   color: #8fa6bc;
-  border: 1px solid rgba(255,255,255,0.08);
+  border: 1px solid rgba(255,255,255,0.10);
 }
 .weapon-slots .slot.active {
-  background: rgba(246, 173, 85, 0.28);
+  background: rgba(246, 173, 85, 0.32);
   color: #fff;
   border-color: #f6ad55;
 }
 .ammo-panel {
-  padding: 10px 18px;
+  min-width: 220px;
+  padding: 10px 16px;
   border-radius: 10px;
-  background: rgba(10, 18, 28, 0.74);
+  background: rgba(10, 18, 28, 0.78);
   border: 1px solid rgba(255, 255, 255, 0.14);
   text-align: right;
+}
+.ammo-top-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 3px;
+}
+.reload-key-hint {
+  font-size: 11px;
+  font-weight: 700;
+  color: #a0aec0;
+}
+.reload-key-hint.low {
+  color: #feb2b2;
+  animation: pulseReload 0.8s infinite alternate;
+}
+.reload-key-hint.reloading {
+  color: #f6e05e;
+}
+@keyframes pulseReload { from { opacity: 0.65; } to { opacity: 1; } }
+
+.reload-bar-wrap {
+  margin-top: 6px;
+  width: 100%;
+  height: 5px;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.14);
+  overflow: hidden;
+}
+#reloadBarFill {
+  width: 0%;
+  height: 100%;
+  background: linear-gradient(90deg, #f6ad55, #f6e05e);
 }
 #weaponName { font-size: 12.5px; color: #f6ad55; font-weight: 700; margin-bottom: 2px; }
 .ammo-counts { font-variant-numeric: tabular-nums; }
@@ -524,8 +769,9 @@ html, body {
   inset: 0;
   pointer-events: none;
   z-index: 15;
-  background: #ffffff;
+  background: radial-gradient(circle at center, #ffffff 45%, #eef7ff 100%);
   opacity: 0;
+  mix-blend-mode: screen;
 }
 
 #dmgDirArc {
@@ -662,33 +908,40 @@ html, body {
     <!-- Center Announcements (Death / Round Over / Reload) -->
     <div id="centerBanner" class="hidden"></div>
 
-    <!-- Bottom Left: Health & Team -->
+    <!-- Bottom Left: Health, Posture & Team -->
     <div class="hud-bottom-left">
       <div class="hp-panel">
         <span class="hp-icon">+</span>
         <span id="hpValue">100</span>
         <div class="hp-bar-bg"><div id="hpBar"></div></div>
       </div>
-      <div class="team-pill" id="myTeamBadge">CT 保卫者</div>
+      <div class="status-pills">
+        <div class="team-pill" id="myTeamBadge">CT 保卫者</div>
+        <div class="posture-pill" id="postureBadge"><kbd>C</kbd>/<kbd>Ctrl</kbd> 站立</div>
+      </div>
     </div>
 
-    <!-- Bottom Right: Weapon & Ammo -->
+    <!-- Bottom Right: Weapon Slots, Reload Prompt & Ammo -->
     <div class="hud-bottom-right">
       <div class="weapon-slots">
-        <span class="slot active" data-slot="1">1 主武器</span>
-        <span class="slot" data-slot="2">2 沙鹰</span>
-        <span class="slot" data-slot="3">3 军刀</span>
-        <span class="slot" data-slot="4">4 手雷</span>
-        <span class="slot" data-slot="5">5 烟雾弹</span>
-        <span class="slot" data-slot="6">6 闪光弹</span>
+        <span class="slot active" data-slot="1"><kbd>1</kbd> 主武器</span>
+        <span class="slot" data-slot="2"><kbd>2</kbd> 沙鹰</span>
+        <span class="slot" data-slot="3"><kbd>3</kbd> 军刀</span>
+        <span class="slot" data-slot="4"><kbd>4</kbd> 手雷</span>
+        <span class="slot" data-slot="5"><kbd>5</kbd> 烟雾</span>
+        <span class="slot" data-slot="6"><kbd>6</kbd> 闪光</span>
       </div>
       <div class="ammo-panel">
-        <div id="weaponName">M4A1-S 消音步枪</div>
+        <div class="ammo-top-row">
+          <span id="reloadKeyHint" class="reload-key-hint"><kbd>R</kbd> 手动换弹</span>
+          <span id="weaponName">M4A1-S 消音步枪</span>
+        </div>
         <div class="ammo-counts">
           <span id="ammoClip">30</span>
           <span class="ammo-sep">/</span>
           <span id="ammoReserve">90</span>
         </div>
+        <div id="reloadBarWrap" class="reload-bar-wrap hidden"><div id="reloadBarFill"></div></div>
       </div>
     </div>
 
@@ -700,7 +953,7 @@ html, body {
 
     <!-- Controls Hint -->
     <div class="controls-hint">
-      WASD 移动 · 空格 跳 · C 蹲 · R 换弹 · 1-3 枪刀 · 4 手雷 · 5 烟雾 · 6 闪光(左远抛/右近抛) · 右键 倍镜 · Tab 战绩 · B 换枪
+      WASD 移动 · 空格 跳 · C 切换蹲/Ctrl 按住蹲 · R 手动换弹 · 1-6/滚轮/Q 切武器 · 右键 倍镜 · Tab 战绩 · B 换枪/邀请
     </div>
   </div>
 
@@ -735,13 +988,82 @@ html, body {
     <div class="lobby-card">
       <div class="lobby-badge">WEBGL2 PROCEDURAL FPS · ZERO ASSETS</div>
       <h1 class="lobby-title">HTML CS <span class="accent">运输船</span></h1>
-      <p class="lobby-sub">全手绘 3D 光影场景 · 局域网实时联机对战</p>
+      <p class="lobby-sub">全手绘 3D 光影场景 · 单机 AI / 局域网房主联机</p>
 
-      <div class="lan-banner">
-        <span class="lan-dot" id="connDot"></span>
-        <span id="lanAddressText">正在连接局域网服务器...</span>
+      <!-- Active Room Host Invite Bar (shown once in a LAN room) -->
+      <div id="hostInviteBox" class="host-invite-box hidden">
+        <div class="hi-top">
+          <span class="hi-badge" id="roomRoleBadge">房主</span>
+          <span id="roomCodeLabel">房间号: ----</span>
+        </div>
+        <div class="hi-url-row">
+          <input id="inviteUrlInput" type="text" readonly />
+          <button id="btnCopyInvite" class="mini-btn accent-btn">复制地址</button>
+        </div>
+        <div class="hi-hint">将上方局域网地址发给同一 Wi-Fi 下的好友，粘贴打开即可直接加入本房间</div>
       </div>
 
+      <!-- Mode Tabs: Single Player vs LAN -->
+      <div class="mode-tabs" id="modeTabs">
+        <button class="mode-tab active" data-mode="solo">单机游戏</button>
+        <button class="mode-tab" data-mode="lan">局域网联机</button>
+      </div>
+
+      <!-- LAN Sub-panel (Create Host vs Join Room) -->
+      <div id="lanPanel" class="lan-panel hidden">
+        <div class="lan-subtabs" id="lanSubTabs">
+          <button class="sub-tab active" data-action="create">创建游戏 (房主)</button>
+          <button class="sub-tab" data-action="join">加入游戏</button>
+        </div>
+
+        <div class="lan-banner">
+          <span class="lan-dot" id="connDot"></span>
+          <span id="lanAddressText">正在检测局域网服务...</span>
+        </div>
+
+        <!-- Create Room View -->
+        <div id="lanCreateView">
+          <div id="serverNotRunningBox" class="warn-box hidden">
+            <div class="warn-title">本地局域网服务未启动</div>
+            <div class="warn-desc">浏览器安全限制本地 HTML 无法直接监听端口。请双击目录中的 <b>启动局域网CS.command</b>（Mac）或 <b>启动局域网CS.bat</b>（Win）自动启动服务，或终端运行：</div>
+            <div class="warn-cmd-row">
+              <code>node server.js</code>
+              <button id="btnCopyCmd" class="mini-btn">复制命令</button>
+              <button id="btnRetryServer" class="mini-btn accent-btn">重新检测</button>
+            </div>
+          </div>
+          <div class="form-row">
+            <label>房间名称</label>
+            <input id="roomNameInput" type="text" maxlength="24" value="运输船开黑房" placeholder="输入房间名" />
+          </div>
+          <div class="form-row">
+            <label>回合目标击杀数</label>
+            <div class="btn-group" id="winScoreSelect">
+              <button class="choice-btn" data-score="20">20 杀</button>
+              <button class="choice-btn active" data-score="40">40 杀</button>
+              <button class="choice-btn" data-score="60">60 杀</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Join Room View -->
+        <div id="lanJoinView" class="hidden">
+          <div class="form-row">
+            <label>房主局域网地址 / 邀请链接</label>
+            <div class="hi-url-row">
+              <input id="joinHostInput" type="text" placeholder="例如 192.168.1.5:3000 或粘贴邀请链接" />
+              <button id="btnRefreshRooms" class="mini-btn accent-btn">连接/刷新</button>
+            </div>
+          </div>
+          <div class="form-row">
+            <label>房间号 (选填，留空自动加入首个房间)</label>
+            <input id="joinCodeInput" type="text" maxlength="8" placeholder="例如 8421" />
+          </div>
+          <div id="roomListBox" class="room-list"></div>
+        </div>
+      </div>
+
+      <!-- Common Player Settings -->
       <div class="form-row">
         <label>玩家昵称</label>
         <input id="playerName" type="text" maxlength="16" value="特种兵01" placeholder="输入你的代号" />
@@ -764,15 +1086,17 @@ html, body {
         </div>
       </div>
 
-      <div class="form-row">
+      <div class="form-row" id="botSliderRow">
         <label>AI 电脑补位 (每队: <span id="botCountVal">3</span> 人)</label>
         <input id="botCountSlider" type="range" min="0" max="5" value="3" />
       </div>
 
-      <button id="btnPlay" class="play-btn">进入运输船战场</button>
+      <div id="lobbyError" class="lobby-error hidden"></div>
 
-      <div class="lobby-footer">
-        局域网好友在同一 Wi-Fi 下打开上方地址即可同图联机对战
+      <button id="btnPlay" class="play-btn">开始单机实战</button>
+
+      <div class="lobby-footer" id="lobbyFooter">
+        单机模式零依赖离线即玩 · 切换上方「局域网联机」可创建房间邀请好友
       </div>
     </div>
   </div>
@@ -2347,6 +2671,54 @@ html, body {
     return { vao, count: idx.length };
   }
 
+  function createTaperedCylMesh(gl, segs, topRatio) {
+    // Tapered frustum cylinder along Y (-0.5..0.5): bottom radius 0.5, top radius 0.5 * topRatio
+    const verts = [];
+    const idx = [];
+    const rB = 0.5, rT = 0.5 * topRatio;
+    const slope = (rB - rT);
+    const nLen = Math.hypot(1, slope);
+    const nySide = slope / nLen, nrSide = 1 / nLen;
+    for (let i = 0; i <= segs; i++) {
+      const u = i / segs;
+      const a = u * Math.PI * 2;
+      const ca = Math.cos(a), sa = Math.sin(a);
+      verts.push(ca * rB, -0.5, sa * rB, ca * nrSide, nySide, sa * nrSide, u, 0);
+      verts.push(ca * rT,  0.5, sa * rT, ca * nrSide, nySide, sa * nrSide, u, 1);
+    }
+    for (let i = 0; i < segs; i++) {
+      const k = i * 2;
+      idx.push(k, k + 1, k + 2, k + 1, k + 3, k + 2);
+    }
+    const topC = verts.length / 8;
+    verts.push(0, 0.5, 0, 0, 1, 0, 0.5, 0.5);
+    for (let i = 0; i <= segs; i++) {
+      const a = (i / segs) * Math.PI * 2;
+      verts.push(Math.cos(a) * rT, 0.5, Math.sin(a) * rT, 0, 1, 0, 0.5, 0.5);
+    }
+    for (let i = 0; i < segs; i++) idx.push(topC, topC + 1 + i + 1, topC + 1 + i);
+    const botC = verts.length / 8;
+    verts.push(0, -0.5, 0, 0, -1, 0, 0.5, 0.5);
+    for (let i = 0; i <= segs; i++) {
+      const a = (i / segs) * Math.PI * 2;
+      verts.push(Math.cos(a) * rB, -0.5, Math.sin(a) * rB, 0, -1, 0, 0.5, 0.5);
+    }
+    for (let i = 0; i < segs; i++) idx.push(botC, botC + 1 + i, botC + 1 + i + 1);
+    const vao = gl.createVertexArray();
+    gl.bindVertexArray(vao);
+    const vbo = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, vbo);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(verts), gl.STATIC_DRAW);
+    const ebo = gl.createBuffer();
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ebo);
+    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(idx), gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 32, 0);
+    gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 32, 12);
+    gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 2, gl.FLOAT, false, 32, 24);
+    gl.bindVertexArray(null);
+    return { vao, count: idx.length };
+  }
+
   function createOceanMesh(gl, size, segs, yLevel) {
     const verts = [];
     const idx = [];
@@ -2439,9 +2811,17 @@ html, body {
       this.fxProg = compileProgram(gl, FX_VS, FX_FS);
 
       this.boxMesh = createBoxMesh(gl);
-      this.sphereMesh = createSphereMesh(gl, 10, 14);
-      this.cylMesh = createCylinderMesh(gl, 14);
-      this.meshes = { box: this.boxMesh, sphere: this.sphereMesh, cyl: this.cylMesh };
+      this.sphereMesh = createSphereMesh(gl, 12, 16);
+      this.cylMesh = createCylinderMesh(gl, 16);
+      this.taperUpMesh = createTaperedCylMesh(gl, 14, 0.72);   // narrower at top (calves/forearms)
+      this.taperDownMesh = createTaperedCylMesh(gl, 14, 1.28); // wider at top (torso/thighs)
+      this.meshes = {
+        box: this.boxMesh,
+        sphere: this.sphereMesh,
+        cyl: this.cylMesh,
+        taperUp: this.taperUpMesh,
+        taperDown: this.taperDownMesh,
+      };
       this.oceanMesh = createOceanMesh(gl, 420, 48, -3.8);
       this.emptyVao = gl.createVertexArray();
       this._boundVao = null;
@@ -2693,11 +3073,12 @@ html, body {
       gl.depthMask(false);
     }
 
-    drawFXBox(modelMat, rgba) {
+    drawFXBox(modelMat, rgba, shape) {
       const gl = this.gl;
+      const mesh = this._bindMesh(shape || 'box');
       gl.uniformMatrix4fv(this.uFX.uModel, false, modelMat);
       gl.uniform4fv(this.uFX.uColor, rgba);
-      gl.drawElements(gl.TRIANGLES, this.boxMesh.count, gl.UNSIGNED_SHORT, 0);
+      gl.drawElements(gl.TRIANGLES, mesh.count, gl.UNSIGNED_SHORT, 0);
     }
 
     endFXPass() {
@@ -2778,23 +3159,22 @@ html, body {
   }
 
   // =========================================================================
-  // 1. Sculpted Articulated 3D Soldier Model (CT 保卫者 & T 潜伏者)
-  //    Smooth spheres & cylinders, 2-segment knee/elbow articulated limbs,
-  //    FAST helmet + NVG mount + comms headset, MOLLE plate carrier + radio,
-  //    and natural two-handed weapon grip.
+  // 1. Anatomically Tapered Tactical 3D Soldier Model (CT 保卫者 & T 潜伏者)
   // =========================================================================
   function renderCharacter(renderer, p, timeSec, isShadow) {
     const isCT = p.team === 'CT';
     const uniformMat = isCT ? 'camo_ct' : 'camo_t';
     const pantsColor = isCT ? [0.88, 0.92, 0.98] : [0.92, 0.88, 0.80];
-    const vestColor = isCT ? [0.76, 0.84, 0.96] : [0.48, 0.44, 0.38];
-    const gearDark = [0.75, 0.78, 0.82];
+    const vestColor = isCT ? [0.72, 0.80, 0.92] : [0.46, 0.42, 0.36];
+    const gearDark = [0.66, 0.70, 0.75];
 
     const speed = Math.min(1, p.moveSpeed || 0);
-    const phase = timeSec * 10.2 + (p.animPhase || 0);
+    const phase = timeSec * 10.6 + (p.animPhase || 0);
     const stride = Math.sin(phase) * speed;
-    const bounce = Math.abs(Math.cos(phase)) * 0.035 * speed;
-    const breathe = Math.sin(timeSec * 2.6 + (p.animPhase || 0)) * 0.008;
+    const lift = Math.max(0, Math.cos(phase)) * speed;
+    const bounce = Math.abs(Math.cos(phase)) * 0.032 * speed;
+    const torsoTwist = Math.sin(phase) * 0.075 * speed;
+    const breathe = Math.sin(timeSec * 2.5 + (p.animPhase || 0)) * 0.007;
     const crouchDrop = p.crouch ? 0.34 : 0;
 
     const rootMat = M.fromTRS(M.mat4(), p.x, p.y, p.z, 0, p.yaw, 0, 1, 1, 1);
@@ -2804,101 +3184,135 @@ html, body {
       M.rotateX(rootMat, rootMat, Math.PI * 0.5);
     }
 
-    // Helper to draw a seamless capsule-like limb segment (rounded sphere ends + cylinder shaft)
-    const drawCapsuleY = (parent, x, y, z, rx, ry, rz, diam, len, mat, col) => {
+    // Tapered anatomical limb helper
+    const drawTaperLimb = (parent, x, y, z, rx, ry, rz, diam, len, mat, col, meshType) => {
       const m = M.multiply(M.mat4(), parent, M.fromTRS(M.mat4(), x, y, z, rx, ry, rz, 1, 1, 1));
-      drawPart(renderer, m, 0, 0, 0, 0, 0, 0, diam, len, diam, mat, col, isShadow, 'cyl');
-      drawPart(renderer, m, 0,  len * 0.5, 0, 0, 0, 0, diam, diam, diam, mat, col, isShadow, 'sphere');
-      drawPart(renderer, m, 0, -len * 0.5, 0, 0, 0, 0, diam, diam, diam, mat, col, isShadow, 'sphere');
+      drawPart(renderer, m, 0, 0, 0, 0, 0, 0, diam, len, diam, mat, col, isShadow, meshType);
+      const topD = meshType === 'taperDown' ? diam * 1.18 : diam * 0.82;
+      const botD = meshType === 'taperDown' ? diam * 0.86 : diam * 1.02;
+      drawPart(renderer, m, 0,  len * 0.48, 0, 0, 0, 0, topD, topD * 0.9, topD, mat, col, isShadow, 'sphere');
+      drawPart(renderer, m, 0, -len * 0.48, 0, 0, 0, 0, botD, botD * 0.9, botD, mat, col, isShadow, 'sphere');
     };
 
-    // Articulated 2-segment legs (Hip -> Thigh -> Knee Pad -> Shin -> Combat Boot)
+    // --- 2-SEGMENT ARTICULATED LEGS (Tapered Thigh -> Armored Knee -> Tapered Calf -> Boot) ---
     const drawLeg = (s) => {
       const hipY = 0.86 - crouchDrop + bounce;
-      const hipSwing = p.crouch ? -0.68 : stride * 0.55 * s;
-      const kneeBend = p.crouch ? 1.15 : Math.max(0.05, -stride * s * 0.62 + 0.10 * speed);
+      const hipSwing = p.crouch ? -0.68 : (stride * 0.60 * s - 0.06 * speed);
+      const kneeBend = p.crouch ? 1.18 : Math.max(0.06, -stride * s * 0.68 + 0.16 * lift);
 
-      const hipMat = M.multiply(M.mat4(), rootMat, M.fromTRS(M.mat4(), s * 0.125, hipY, 0, hipSwing, 0, 0, 1, 1, 1));
-      drawCapsuleY(hipMat, 0, -0.20, 0, 0, 0, 0, 0.175, 0.36, uniformMat, pantsColor);
+      const hipMat = M.multiply(M.mat4(), rootMat, M.fromTRS(M.mat4(), s * 0.122, hipY, 0, hipSwing, 0, 0, 1, 1, 1));
+      // Tapered thigh (wider at hip, slimmer at knee)
+      drawTaperLimb(hipMat, 0, -0.20, 0, 0, 0, 0, 0.155, 0.36, uniformMat, pantsColor, 'taperDown');
       if (s > 0 && !isShadow) {
-        drawPart(renderer, hipMat, 0.085, -0.19, 0.02, 0, 0, 0, 0.06, 0.17, 0.11, 'metal_dark', gearDark, false, 'box');
+        // Drop-leg tactical holster + thigh retention straps
+        drawPart(renderer, hipMat, 0.082, -0.19, 0.01, 0, 0, 0, 0.055, 0.16, 0.10, 'metal_dark', gearDark, false, 'box');
+        drawPart(renderer, hipMat, 0, -0.15, 0, 0, 0, 0, 0.185, 0.025, 0.185, 'metal_dark', [0.45, 0.48, 0.52], false, 'cyl');
+        drawPart(renderer, hipMat, 0, -0.24, 0, 0, 0, 0, 0.175, 0.025, 0.175, 'metal_dark', [0.45, 0.48, 0.52], false, 'cyl');
       }
 
       const kneeMat = M.multiply(M.mat4(), hipMat, M.fromTRS(M.mat4(), 0, -0.40, 0, kneeBend, 0, 0, 1, 1, 1));
-      // Armored tactical knee pad
-      drawPart(renderer, kneeMat, 0, 0, 0.065, 0, 0, 0, 0.125, 0.135, 0.075, 'metal_dark', vestColor, isShadow, 'sphere');
-      drawCapsuleY(kneeMat, 0, -0.19, 0, 0, 0, 0, 0.142, 0.34, uniformMat, pantsColor);
+      // Hard-shell tactical knee pad + rear strap
+      drawPart(renderer, kneeMat, 0, 0.005, 0.062, 0, 0, 0, 0.118, 0.128, 0.065, 'metal_dark', vestColor, isShadow, 'sphere');
+      if (!isShadow) {
+        drawPart(renderer, kneeMat, 0, 0, -0.01, 0, 0, 0, 0.145, 0.032, 0.145, 'metal_dark', [0.4, 0.42, 0.46], false, 'cyl');
+      }
+      // Tapered shin/calf
+      drawTaperLimb(kneeMat, 0, -0.19, 0, 0, 0, 0, 0.132, 0.34, uniformMat, pantsColor, 'taperDown');
 
-      // Sculpted tactical combat boot (ankle collar + solid sole + rounded toe box)
-      drawPart(renderer, kneeMat, 0, -0.38, 0.01, 0, 0, 0, 0.15, 0.13, 0.17, 'metal_dark', gearDark, isShadow, 'cyl');
-      drawPart(renderer, kneeMat, 0, -0.42, 0.055, 0, 0, 0, 0.145, 0.095, 0.25, 'metal_dark', [0.58, 0.60, 0.64], isShadow, 'box');
-      drawPart(renderer, kneeMat, 0, -0.415, 0.14, 0, 0, 0, 0.14, 0.09, 0.11, 'metal_dark', [0.58, 0.60, 0.64], isShadow, 'sphere');
+      // Sculpted combat boot (ankle collar + laces guard + heel + tread sole + rounded toe)
+      drawPart(renderer, kneeMat, 0, -0.37, 0.01, 0, 0, 0, 0.138, 0.12, 0.155, 'metal_dark', gearDark, isShadow, 'cyl');
+      drawPart(renderer, kneeMat, 0, -0.42, 0.055, 0, 0, 0, 0.138, 0.088, 0.245, 'metal_dark', [0.50, 0.52, 0.56], isShadow, 'box');
+      drawPart(renderer, kneeMat, 0, -0.415, 0.145, 0, 0, 0, 0.132, 0.082, 0.105, 'metal_dark', [0.50, 0.52, 0.56], isShadow, 'sphere');
     };
     drawLeg(-1);
     drawLeg(1);
 
-    // Pelvis & Tactical Duty Belt
+    // --- PELVIS & BATTLE BELT + SIDE DUMP POUCH ---
     const pelvisY = 0.89 - crouchDrop + bounce;
-    drawPart(renderer, rootMat, 0, pelvisY, 0, 0, 0, 0, 0.40, 0.20, 0.25, uniformMat, pantsColor, isShadow, 'sphere');
-    drawPart(renderer, rootMat, 0, pelvisY + 0.055, 0, 0, 0, 0, 0.39, 0.075, 0.25, 'metal_dark', gearDark, isShadow, 'cyl');
+    drawPart(renderer, rootMat, 0, pelvisY, 0, 0, 0, 0, 0.38, 0.19, 0.24, uniformMat, pantsColor, isShadow, 'sphere');
+    drawPart(renderer, rootMat, 0, pelvisY + 0.055, 0, 0, 0, 0, 0.38, 0.072, 0.245, 'metal_dark', gearDark, isShadow, 'cyl');
+    if (!isShadow) {
+      drawPart(renderer, rootMat, -0.19, pelvisY + 0.02, -0.02, 0, 0, 0, 0.07, 0.13, 0.11, uniformMat, [0.8, 0.8, 0.82], false, 'box');
+    }
 
-    // Sculpted Torso + MOLLE Plate Carrier + Tactical Backpack + Radio Antenna
-    const torsoLean = p.crouch ? 0.18 : 0.04;
-    const torsoMat = M.multiply(M.mat4(), rootMat, M.fromTRS(M.mat4(), 0, pelvisY + 0.07, 0, torsoLean, 0, 0, 1, 1, 1));
-    drawPart(renderer, torsoMat, 0, 0.16, 0, 0, 0, 0, 0.37, 0.30, 0.24, uniformMat, [1, 1, 1], isShadow, 'cyl');
-    drawPart(renderer, torsoMat, 0, 0.35, 0.01, 0, 0, 0, 0.47, 0.32, 0.28, uniformMat, [1, 1, 1], isShadow, 'sphere');
-    // Armored Plate Carrier + tactical shoulder straps
-    drawPart(renderer, torsoMat, 0, 0.29, 0.02, 0, 0, 0, 0.39, 0.36, 0.27, 'metal_dark', vestColor, isShadow, 'box');
-    drawPart(renderer, torsoMat, 0, 0.44, 0.01, 0, 0, 0, 0.42, 0.14, 0.26, 'metal_dark', vestColor, isShadow, 'sphere');
+    // --- V-TAPERED ATHLETIC TORSO + PLATE CARRIER + TACTICAL RIG ---
+    const torsoLean = p.crouch ? 0.20 : (0.04 + 0.08 * speed);
+    const torsoMat = M.multiply(M.mat4(), rootMat, M.fromTRS(M.mat4(), 0, pelvisY + 0.06, 0, torsoLean, torsoTwist, 0, 1, 1, 1));
+    // Athletic V-taper torso (waist -> broad shoulders)
+    drawPart(renderer, torsoMat, 0, 0.22, 0, 0, 0, 0, 0.33, 0.38, 0.23, uniformMat, [1, 1, 1], isShadow, 'taperDown');
+    drawPart(renderer, torsoMat, 0, 0.40, 0.01, 0, 0, 0, 0.46, 0.22, 0.27, uniformMat, [1, 1, 1], isShadow, 'sphere');
+    // Sculpted Front & Back Ballistic Plate Carrier
+    drawPart(renderer, torsoMat, 0, 0.29, 0.025, 0, 0, 0, 0.36, 0.34, 0.25, 'metal_dark', vestColor, isShadow, 'box');
+    drawPart(renderer, torsoMat, 0, 0.43, 0.01, 0, 0, 0, 0.38, 0.10, 0.24, 'metal_dark', vestColor, isShadow, 'sphere');
+    // Angled padded shoulder straps
+    drawPart(renderer, torsoMat, -0.13, 0.45, 0.02, 0, 0, 0.18, 0.08, 0.12, 0.22, 'metal_dark', vestColor, isShadow, 'box');
+    drawPart(renderer, torsoMat,  0.13, 0.45, 0.02, 0, 0, -0.18, 0.08, 0.12, 0.22, 'metal_dark', vestColor, isShadow, 'box');
 
     if (!isShadow) {
-      drawPart(renderer, torsoMat, -0.105, 0.19, 0.165, 0, 0, 0, 0.085, 0.14, 0.06, uniformMat, [0.85, 0.85, 0.88], false, 'box');
-      drawPart(renderer, torsoMat,  0.000, 0.19, 0.165, 0, 0, 0, 0.085, 0.14, 0.06, uniformMat, [0.85, 0.85, 0.88], false, 'box');
-      drawPart(renderer, torsoMat,  0.105, 0.19, 0.165, 0, 0, 0, 0.085, 0.14, 0.06, uniformMat, [0.85, 0.85, 0.88], false, 'box');
-      drawPart(renderer, torsoMat, 0, 0.36, 0.16, 0, 0, 0, 0.14, 0.055, 0.02, isCT ? 'visor_ct' : 'accent_t', [1, 1, 1], false, 'box');
-      drawPart(renderer, torsoMat, 0, 0.29, -0.18, 0, 0, 0, 0.29, 0.36, 0.15, uniformMat, [0.78, 0.80, 0.82], false, 'sphere');
-      drawPart(renderer, torsoMat, -0.13, 0.56, -0.14, -0.15, 0, 0.08, 0.014, 0.32, 0.014, 'metal_dark', [0.5, 0.5, 0.55], false, 'cyl');
+      // 3 MOLLE Rifle Mag Pouches + Admin Pouch + Team Patch
+      drawPart(renderer, torsoMat, -0.10, 0.19, 0.158, 0, 0, 0, 0.078, 0.135, 0.055, uniformMat, [0.85, 0.85, 0.88], false, 'box');
+      drawPart(renderer, torsoMat,  0.00, 0.19, 0.158, 0, 0, 0, 0.078, 0.135, 0.055, uniformMat, [0.85, 0.85, 0.88], false, 'box');
+      drawPart(renderer, torsoMat,  0.10, 0.19, 0.158, 0, 0, 0, 0.078, 0.135, 0.055, uniformMat, [0.85, 0.85, 0.88], false, 'box');
+      // Team chest insignia + Radio PTT unit on left strap
+      drawPart(renderer, torsoMat, 0, 0.36, 0.154, 0, 0, 0, 0.13, 0.05, 0.02, isCT ? 'visor_ct' : 'accent_t', [1, 1, 1], false, 'box');
+      drawPart(renderer, torsoMat, -0.13, 0.37, 0.152, 0, 0, 0, 0.04, 0.065, 0.035, 'metal_dark', [0.45, 0.48, 0.52], false, 'box');
+      // Tactical hydration/assault pack + whip radio antenna
+      drawPart(renderer, torsoMat, 0, 0.29, -0.175, 0, 0, 0, 0.27, 0.35, 0.13, uniformMat, [0.78, 0.80, 0.82], false, 'sphere');
+      drawPart(renderer, torsoMat, -0.125, 0.56, -0.13, -0.15, 0, 0.08, 0.012, 0.34, 0.012, 'metal_dark', [0.45, 0.48, 0.52], false, 'cyl');
     }
 
-    // Neck (tucked cleanly into collar) & Sculpted Head + Helmet / Tactical Headgear
+    // --- NECK & SCULPTED HEAD + FAST HELMET / DUAL NVG (CT) OR SHEMAGH + GOGGLES (T) ---
     const pitchClamped = Math.max(-0.55, Math.min(0.55, p.pitch || 0));
-    drawPart(renderer, torsoMat, 0, 0.49 + breathe, 0, 0, 0, 0, 0.125, 0.10, 0.125, isCT ? 'metal_dark' : 'skin', [0.95, 0.95, 0.95], isShadow, 'cyl');
-    const headMat = M.multiply(M.mat4(), torsoMat, M.fromTRS(M.mat4(), 0, 0.60 + breathe, 0.01, -pitchClamped * 0.65 - torsoLean * 0.7, 0, 0, 1, 1, 1));
+    drawPart(renderer, torsoMat, 0, 0.49 + breathe, 0, 0, 0, 0, 0.12, 0.10, 0.12, isCT ? 'metal_dark' : 'skin', [0.95, 0.95, 0.95], isShadow, 'cyl');
+    if (!isCT && !isShadow) {
+      // Tactical desert shemagh scarf around neck for T
+      drawPart(renderer, torsoMat, 0, 0.48 + breathe, 0.01, 0, 0, 0, 0.19, 0.085, 0.19, 'camo_t', [0.95, 0.90, 0.82], false, 'sphere');
+    }
+    const headMat = M.multiply(M.mat4(), torsoMat, M.fromTRS(M.mat4(), 0, 0.60 + breathe, 0.01, -pitchClamped * 0.65 - torsoLean * 0.7, -torsoTwist * 0.5, 0, 1, 1, 1));
 
     if (isCT) {
-      drawPart(renderer, headMat, 0, -0.01, 0, 0, 0, 0, 0.22, 0.25, 0.23, 'metal_dark', [0.78, 0.82, 0.90], isShadow, 'sphere');
-      drawPart(renderer, headMat, 0, 0.045, -0.01, 0, 0, 0, 0.27, 0.20, 0.285, 'camo_ct', [0.88, 0.96, 1.12], isShadow, 'sphere');
+      // CT: Balaclava head + High-cut FAST Helmet + ARC Side Rails + Dual-Tube NVG (stowed up) + Peltor Comms + Cyan Visor
+      drawPart(renderer, headMat, 0, -0.01, 0, 0, 0, 0, 0.215, 0.245, 0.225, 'metal_dark', [0.76, 0.80, 0.88], isShadow, 'sphere');
+      drawPart(renderer, headMat, 0, 0.045, -0.01, 0, 0, 0, 0.265, 0.195, 0.28, 'camo_ct', [0.88, 0.96, 1.12], isShadow, 'sphere');
       if (!isShadow) {
-        drawPart(renderer, headMat, 0, 0.08, 0.13, -0.25, 0, 0, 0.065, 0.055, 0.04, 'metal_gun', [0.9, 0.95, 1.0], false, 'box');
-        drawPart(renderer, headMat, 0, 0.005, 0.075, 0, 0, 0, 0.215, 0.082, 0.12, 'visor_ct', [1, 1, 1], false, 'sphere');
-        drawPart(renderer, headMat, -0.13, -0.01, -0.01, 0, 0, Math.PI * 0.5, 0.082, 0.055, 0.09, 'metal_dark', [0.55, 0.60, 0.68], false, 'cyl');
-        drawPart(renderer, headMat,  0.13, -0.01, -0.01, 0, 0, Math.PI * 0.5, 0.082, 0.055, 0.09, 'metal_dark', [0.55, 0.60, 0.68], false, 'cyl');
+        // Forehead NVG Shroud + Dual NVG tubes folded on brow
+        drawPart(renderer, headMat, 0, 0.082, 0.128, -0.25, 0, 0, 0.06, 0.05, 0.038, 'metal_gun', [0.9, 0.95, 1.0], false, 'box');
+        drawPart(renderer, headMat, -0.036, 0.115, 0.122, 0.4, 0, 0, 0.038, 0.075, 0.038, 'metal_dark', [0.55, 0.6, 0.68], false, 'cyl');
+        drawPart(renderer, headMat,  0.036, 0.115, 0.122, 0.4, 0, 0, 0.038, 0.075, 0.038, 'metal_dark', [0.55, 0.6, 0.68], false, 'cyl');
+        // Rear helmet counterweight pouch
+        drawPart(renderer, headMat, 0, 0.035, -0.145, 0, 0, 0, 0.09, 0.055, 0.04, 'metal_dark', [0.6, 0.65, 0.72], false, 'box');
+        // Glowing cyan ballistic wrap visor
+        drawPart(renderer, headMat, 0, 0.005, 0.075, 0, 0, 0, 0.21, 0.078, 0.118, 'visor_ct', [1, 1, 1], false, 'sphere');
+        // Dual tactical comms ear-pro cups + boom mic
+        drawPart(renderer, headMat, -0.128, -0.01, -0.01, 0, 0, Math.PI * 0.5, 0.080, 0.052, 0.088, 'metal_dark', [0.52, 0.58, 0.66], false, 'cyl');
+        drawPart(renderer, headMat,  0.128, -0.01, -0.01, 0, 0, Math.PI * 0.5, 0.080, 0.052, 0.088, 'metal_dark', [0.52, 0.58, 0.66], false, 'cyl');
       }
     } else {
-      drawPart(renderer, headMat, 0, -0.01, 0, 0, 0, 0, 0.22, 0.255, 0.23, 'skin', [1, 1, 1], isShadow, 'sphere');
-      drawPart(renderer, headMat, 0, -0.05, 0.015, 0, 0, 0, 0.232, 0.15, 0.235, 'metal_dark', [0.55, 0.50, 0.45], isShadow, 'sphere');
-      drawPart(renderer, headMat, 0, 0.055, -0.005, 0, 0, 0, 0.245, 0.11, 0.25, 'accent_t', [1.05, 1.0, 0.95], isShadow, 'sphere');
-      drawPart(renderer, headMat, 0, 0.085, -0.01, 0, 0, 0, 0.232, 0.105, 0.24, 'camo_t', [0.85, 0.78, 0.68], isShadow, 'sphere');
+      // T: Sculpted head + lower tactical mask + crimson headband + desert cap + ballistic goggles
+      drawPart(renderer, headMat, 0, -0.01, 0, 0, 0, 0, 0.215, 0.25, 0.225, 'skin', [1, 1, 1], isShadow, 'sphere');
+      drawPart(renderer, headMat, 0, -0.052, 0.015, 0, 0, 0, 0.228, 0.148, 0.232, 'metal_dark', [0.52, 0.48, 0.42], isShadow, 'sphere');
+      drawPart(renderer, headMat, 0, 0.055, -0.005, 0, 0, 0, 0.242, 0.105, 0.248, 'accent_t', [1.05, 1.0, 0.95], isShadow, 'sphere');
+      drawPart(renderer, headMat, 0, 0.085, -0.01, 0, 0, 0, 0.228, 0.10, 0.238, 'camo_t', [0.85, 0.78, 0.68], isShadow, 'sphere');
       if (!isShadow) {
-        drawPart(renderer, headMat, -0.046, 0.012, 0.098, 0, 0, 0, 0.075, 0.055, 0.048, 'metal_dark', [0.32, 0.34, 0.38], false, 'sphere');
-        drawPart(renderer, headMat,  0.046, 0.012, 0.098, 0, 0, 0, 0.075, 0.055, 0.048, 'metal_dark', [0.32, 0.34, 0.38], false, 'sphere');
+        drawPart(renderer, headMat, -0.044, 0.012, 0.098, 0, 0, 0, 0.072, 0.052, 0.046, 'metal_dark', [0.30, 0.32, 0.36], false, 'sphere');
+        drawPart(renderer, headMat,  0.044, 0.012, 0.098, 0, 0, 0, 0.072, 0.052, 0.046, 'metal_dark', [0.30, 0.32, 0.36], false, 'sphere');
       }
     }
 
-    // Articulated 2-Segment Seamless Capsule Arms + Equipped 3D Weapon
-    const aimMat = M.multiply(M.mat4(), torsoMat, M.fromTRS(M.mat4(), 0, 0.38, 0.04, -pitchClamped - torsoLean, 0, 0, 1, 1, 1));
-    drawPart(renderer, aimMat, -0.25, 0.01, -0.02, 0, 0, 0, 0.17, 0.17, 0.175, uniformMat, [0.95, 0.95, 0.98], isShadow, 'sphere');
-    drawPart(renderer, aimMat,  0.25, 0.01, -0.02, 0, 0, 0, 0.17, 0.17, 0.175, uniformMat, [0.95, 0.95, 0.98], isShadow, 'sphere');
+    // --- ARTICULATED 2-SEGMENT TAPERED ARMS + EQUIPPED 3D WEAPON ---
+    const aimMat = M.multiply(M.mat4(), torsoMat, M.fromTRS(M.mat4(), 0, 0.38, 0.04, -pitchClamped - torsoLean, -torsoTwist * 0.6, 0, 1, 1, 1));
+    drawPart(renderer, aimMat, -0.245, 0.01, -0.02, 0, 0, 0, 0.165, 0.165, 0.17, uniformMat, [0.95, 0.95, 0.98], isShadow, 'sphere');
+    drawPart(renderer, aimMat,  0.245, 0.01, -0.02, 0, 0, 0, 0.165, 0.165, 0.17, uniformMat, [0.95, 0.95, 0.98], isShadow, 'sphere');
 
-    // Right Arm (seamless capsules)
-    drawCapsuleY(aimMat,  0.25, -0.09, 0.07, 1.05, 0, -0.15, 0.125, 0.24, uniformMat, [0.95, 0.95, 0.95]);
-    drawCapsuleY(aimMat,  0.19, -0.14, 0.30, 1.38, -0.35, 0, 0.105, 0.24, uniformMat, [0.95, 0.95, 0.95]);
-    drawPart(renderer, aimMat,  0.14, -0.10, 0.42, 0, 0, 0, 0.095, 0.090, 0.105, 'metal_dark', [0.60, 0.64, 0.68], isShadow, 'sphere');
+    // Right Arm (tapered bicep -> elbow -> tapered forearm -> gloved hand)
+    drawTaperLimb(aimMat,  0.245, -0.09, 0.07, 1.05, 0, -0.15, 0.115, 0.24, uniformMat, [0.95, 0.95, 0.95], 'taperDown');
+    drawTaperLimb(aimMat,  0.185, -0.14, 0.30, 1.38, -0.35, 0, 0.098, 0.24, uniformMat, [0.95, 0.95, 0.95], 'taperDown');
+    drawPart(renderer, aimMat,  0.135, -0.10, 0.42, 0, 0, 0, 0.092, 0.088, 0.102, 'metal_dark', [0.56, 0.60, 0.65], isShadow, 'sphere');
 
-    // Left Arm (seamless capsules)
-    drawCapsuleY(aimMat, -0.23, -0.09, 0.10, 1.12, 0.25, 0.15, 0.125, 0.24, uniformMat, [0.95, 0.95, 0.95]);
-    drawCapsuleY(aimMat, -0.03, -0.13, 0.38, 1.42, 0.78, 0, 0.105, 0.30, uniformMat, [0.95, 0.95, 0.95]);
-    drawPart(renderer, aimMat,  0.12, -0.09, 0.55, 0, 0, 0, 0.095, 0.088, 0.105, 'metal_dark', [0.60, 0.64, 0.68], isShadow, 'sphere');
+    // Left Arm (tapered bicep -> elbow -> tapered forearm -> gloved hand)
+    drawTaperLimb(aimMat, -0.225, -0.09, 0.10, 1.12, 0.25, 0.15, 0.115, 0.24, uniformMat, [0.95, 0.95, 0.95], 'taperDown');
+    drawTaperLimb(aimMat, -0.030, -0.13, 0.38, 1.42, 0.78, 0, 0.098, 0.30, uniformMat, [0.95, 0.95, 0.95], 'taperDown');
+    drawPart(renderer, aimMat,  0.120, -0.09, 0.55, 0, 0, 0, 0.092, 0.086, 0.102, 'metal_dark', [0.56, 0.60, 0.65], isShadow, 'sphere');
 
     // 3D World Weapon
     const wId = p.weapon || 'm4a1';
@@ -2909,39 +3323,41 @@ html, body {
       drawPart(renderer, aimMat, 0.14, -0.12, 0.42, -0.2, 0, 0, 0.042, 0.11, 0.065, 'metal_dark', [1, 1, 1], isShadow, 'box');
     } else if (wId === 'awp') {
       drawPart(renderer, aimMat, 0.13, -0.06, 0.54, 0, 0, 0, 0.065, 0.10, 0.88, 'awp_olive', [1, 1, 1], isShadow, 'box');
-      drawPart(renderer, aimMat, 0.13, -0.03, 1.06, Math.PI * 0.5, 0, 0, 0.036, 0.48, 0.036, 'metal_dark', [1, 1, 1], isShadow, 'cyl');
+      drawPart(renderer, aimMat, 0.13, -0.03, 1.06, Math.PI * 0.5, 0, 0, 0.034, 0.50, 0.034, 'metal_dark', [1, 1, 1], isShadow, 'cyl');
       drawPart(renderer, aimMat, 0.13,  0.04, 0.54, Math.PI * 0.5, 0, 0, 0.056, 0.36, 0.056, 'metal_dark', [1, 1, 1], isShadow, 'cyl');
     } else if (wId === 'ak47') {
       drawPart(renderer, aimMat, 0.13, -0.06, 0.48, 0, 0, 0, 0.060, 0.095, 0.58, 'metal_gun', [1, 1, 1], isShadow, 'box');
       drawPart(renderer, aimMat, 0.13, -0.06, 0.14, 0, 0, 0, 0.052, 0.10, 0.26, 'wood_ak', [1, 1, 1], isShadow, 'box');
       drawPart(renderer, aimMat, 0.13, -0.06, 0.64, 0, 0, 0, 0.064, 0.075, 0.22, 'wood_ak', [1, 1, 1], isShadow, 'box');
       drawPart(renderer, aimMat, 0.13, -0.17, 0.52, 0.25, 0, 0, 0.042, 0.21, 0.075, 'metal_dark', [1, 1, 1], isShadow, 'box');
-      drawPart(renderer, aimMat, 0.13, -0.04, 0.90, Math.PI * 0.5, 0, 0, 0.030, 0.32, 0.030, 'metal_dark', [1, 1, 1], isShadow, 'cyl');
+      drawPart(renderer, aimMat, 0.13, -0.04, 0.90, Math.PI * 0.5, 0, 0, 0.028, 0.32, 0.028, 'metal_dark', [1, 1, 1], isShadow, 'cyl');
     } else {
       drawPart(renderer, aimMat, 0.13, -0.06, 0.48, 0, 0, 0, 0.062, 0.095, 0.62, 'metal_dark', [1, 1, 1], isShadow, 'box');
       drawPart(renderer, aimMat, 0.13, -0.16, 0.52, 0.12, 0, 0, 0.040, 0.19, 0.070, 'metal_gun', [1, 1, 1], isShadow, 'box');
-      drawPart(renderer, aimMat, 0.13, -0.04, 0.94, Math.PI * 0.5, 0, 0, 0.044, 0.34, 0.044, 'metal_dark', [0.8, 0.82, 0.86], isShadow, 'cyl');
+      drawPart(renderer, aimMat, 0.13, -0.04, 0.94, Math.PI * 0.5, 0, 0, 0.042, 0.34, 0.042, 'metal_dark', [0.8, 0.82, 0.86], isShadow, 'cyl');
     }
   }
 
   // =========================================================================
-  // 2. Detailed 3D First-Person Viewmodel Weapons (with Round Barrels & Hands)
+  // 2. High-Detail 3D First-Person Viewmodel Weapons
   // =========================================================================
   function renderViewmodel(renderer, weaponId, state) {
-    const bobX = Math.cos(state.bobPhase) * 0.014 * state.moveAmt;
-    const bobY = Math.abs(Math.sin(state.bobPhase)) * -0.016 * state.moveAmt;
+    const bobX = Math.cos(state.bobPhase) * 0.013 * state.moveAmt;
+    const bobY = Math.abs(Math.sin(state.bobPhase)) * -0.015 * state.moveAmt;
     const swayX = state.swayX || 0;
     const swayY = state.swayY || 0;
-    const recoilZ = (state.recoil || 0) * 0.075;
-    const recoilPitch = (state.recoil || 0) * 0.18;
+    const recoilZ = (state.recoil || 0) * 0.078;
+    const recoilPitch = (state.recoil || 0) * 0.19;
+    const equipDrop = (state.equipAmt || 0) * -0.22;
+    const landDip = (state.landDip || 0) * -0.06;
 
     let reloadY = 0, reloadRoll = 0, reloadPitch = 0;
     if (state.reloading) {
       const p = state.reloadProgress || 0;
       const curve = Math.sin(p * Math.PI);
-      reloadY = -0.16 * curve;
-      reloadRoll = 0.42 * curve;
-      reloadPitch = 0.22 * curve;
+      reloadY = -0.15 * curve;
+      reloadRoll = 0.44 * curve;
+      reloadPitch = 0.20 * curve;
     }
 
     let slashYaw = 0, slashZ = 0, slashX = 0;
@@ -2953,12 +3369,12 @@ html, body {
     }
 
     const adsT = state.adsAmt || 0;
-    const defaultX = weaponId === 'deagle' ? 0.20 : weaponId === 'knife' ? 0.22 : 0.22;
-    const defaultY = weaponId === 'deagle' ? -0.21 : -0.22;
-    const defaultZ = weaponId === 'awp' ? -0.46 : -0.44;
+    const defaultX = weaponId === 'deagle' ? 0.20 : weaponId === 'knife' ? 0.22 : 0.215;
+    const defaultY = weaponId === 'deagle' ? -0.21 : -0.215;
+    const defaultZ = weaponId === 'awp' ? -0.45 : -0.43;
 
     const baseX = (defaultX * (1 - adsT)) + bobX * (1 - adsT * 0.7) + swayX * (1 - adsT * 0.6) + slashX;
-    const baseY = (defaultY + adsT * 0.125) + bobY * (1 - adsT * 0.7) + swayY * (1 - adsT * 0.6) + reloadY;
+    const baseY = (defaultY + adsT * 0.125) + bobY * (1 - adsT * 0.7) + swayY * (1 - adsT * 0.6) + reloadY + equipDrop + landDip;
     const baseZ = (defaultZ + adsT * 0.08) + recoilZ + slashZ;
 
     const rootMat = M.fromTRS(M.mat4(), baseX, baseY, baseZ, recoilPitch + reloadPitch, slashYaw, reloadRoll, 1, 1, 1);
@@ -2966,118 +3382,145 @@ html, body {
     const d = (tx, ty, tz, rx, ry, rz, sx, sy, sz, mat, col, shape) =>
       drawPart(renderer, rootMat, tx, ty, tz, rx, ry, rz, sx, sy, sz, mat, col, false, shape || 'box');
 
+    const boltKick = (state.recoil || 0) * 0.055;
+
     if (weaponId === 'm4a1') {
-      d(0, 0.01, 0.0, 0, 0, 0, 0.068, 0.095, 0.34, 'metal_dark', [0.95, 0.98, 1.0]);
-      d(0, 0.064, -0.05, 0, 0, 0, 0.036, 0.016, 0.44, 'metal_gun', [1, 1, 1]);
-      // Holographic Reflex Sight + Glowing Red Dot
-      d(0, 0.095, 0.02, 0, 0, 0, 0.046, 0.014, 0.085, 'metal_dark', [0.9, 0.9, 0.95]);
-      d(-0.021, 0.122, 0.02, 0, 0, 0, 0.008, 0.045, 0.07, 'metal_dark', [0.9, 0.9, 0.95]);
-      d( 0.021, 0.122, 0.02, 0, 0, 0, 0.008, 0.045, 0.07, 'metal_dark', [0.9, 0.9, 0.95]);
-      d(0, 0.145, 0.02, 0, 0, 0, 0.048, 0.008, 0.07, 'metal_dark', [0.9, 0.9, 0.95]);
-      d(0, 0.122, 0.01, 0, 0, 0, 0.006, 0.006, 0.006, 'reticle_glow', [1, 0.25, 0.25], 'sphere');
-      d(0, 0.015, -0.30, 0, 0, 0, 0.060, 0.066, 0.28, 'metal_dark', [0.85, 0.88, 0.92]);
-      // Round Barrel & Matte Cylindrical Suppressor
-      d(0, 0.022, -0.50, Math.PI * 0.5, 0, 0, 0.026, 0.16, 0.026, 'metal_gun', [1, 1, 1], 'cyl');
-      d(0, 0.022, -0.68, Math.PI * 0.5, 0, 0, 0.044, 0.25, 0.044, 'metal_dark', [0.75, 0.78, 0.84], 'cyl');
-      const magDrop = state.reloading ? -0.10 * Math.sin((state.reloadProgress || 0) * Math.PI) : 0;
-      d(0, -0.11 + magDrop, -0.07, 0.14, 0, 0, 0.038, 0.17, 0.072, 'metal_gun', [0.9, 0.92, 0.95]);
-      d(0, -0.09, 0.11, -0.32, 0, 0, 0.042, 0.13, 0.062, 'metal_dark', [0.8, 0.8, 0.85]);
-      d(0, 0.015, 0.26, Math.PI * 0.5, 0, 0, 0.044, 0.22, 0.044, 'metal_gun', [0.9, 0.9, 0.95], 'cyl');
-      d(0, -0.01, 0.34, 0, 0, 0, 0.052, 0.11, 0.09, 'metal_dark', [0.85, 0.85, 0.9]);
-      // Smooth Gloved Hands & Forearms
-      d(0.01, -0.10, 0.13, -0.2, 0, 0, 0.074, 0.078, 0.105, 'metal_dark', [0.65, 0.68, 0.72], 'sphere');
+      // Upper & Lower Receiver + Forward Assist + Animated Bolt Carrier
+      d(0, 0.01, 0.0, 0, 0, 0, 0.064, 0.092, 0.34, 'metal_dark', [0.92, 0.96, 1.0]);
+      d(0.033, 0.025, -0.02 + boltKick, 0, 0, 0, 0.008, 0.024, 0.09, 'metal_chrome', [0.85, 0.88, 0.92]); // Bolt
+      d(0.038, 0.005, 0.08, 0, 0, 0.3, 0.022, 0.022, 0.032, 'metal_gun', [1, 1, 1], 'cyl'); // Forward assist
+      d(0, 0.062, -0.07, 0, 0, 0, 0.034, 0.014, 0.48, 'metal_gun', [1, 1, 1]); // Picatinny rail
+      // EOTech Holographic Sight Hood + glowing reticle
+      d(0, 0.088, 0.01, 0, 0, 0, 0.048, 0.018, 0.095, 'metal_dark', [0.88, 0.90, 0.95]);
+      d(-0.022, 0.120, 0.01, 0, 0, 0, 0.007, 0.048, 0.065, 'metal_dark', [0.88, 0.90, 0.95]);
+      d( 0.022, 0.120, 0.01, 0, 0, 0, 0.007, 0.048, 0.065, 'metal_dark', [0.88, 0.90, 0.95]);
+      d(0, 0.145, 0.01, 0, 0, 0, 0.050, 0.007, 0.065, 'metal_dark', [0.88, 0.90, 0.95]);
+      d(0, 0.120, 0.00, 0, 0, 0, 0.0055, 0.0055, 0.0055, 'reticle_glow', [1, 0.2, 0.2], 'sphere');
+      // Quad-Rail Handguard + Side PEQ-15 Laser Box + Angled Foregrip
+      d(0, 0.016, -0.30, 0, 0, 0, 0.058, 0.064, 0.29, 'metal_dark', [0.84, 0.87, 0.92]);
+      d(0.036, 0.036, -0.33, 0, 0, 0, 0.026, 0.024, 0.095, 'camo_t', [0.95, 0.92, 0.85]); // PEQ-15 laser
+      d(0, -0.028, -0.28, 0.35, 0, 0, 0.034, 0.036, 0.11, 'metal_dark', [0.75, 0.78, 0.82]); // Angled foregrip
+      // Round Barrel + Matte Suppressor with end baffle ring
+      d(0, 0.022, -0.50, Math.PI * 0.5, 0, 0, 0.024, 0.16, 0.024, 'metal_gun', [1, 1, 1], 'cyl');
+      d(0, 0.022, -0.68, Math.PI * 0.5, 0, 0, 0.044, 0.26, 0.044, 'metal_dark', [0.74, 0.78, 0.84], 'cyl');
+      d(0, 0.022, -0.81, Math.PI * 0.5, 0, 0, 0.046, 0.018, 0.046, 'metal_gun', [0.9, 0.92, 0.96], 'cyl');
+      // Curved STANAG Mag + Grip + Stock
+      const magDrop = state.reloading ? -0.11 * Math.sin((state.reloadProgress || 0) * Math.PI) : 0;
+      d(0, -0.11 + magDrop, -0.07, 0.14, 0, 0, 0.036, 0.175, 0.070, 'metal_gun', [0.88, 0.90, 0.94]);
+      d(0, -0.09, 0.11, -0.32, 0, 0, 0.040, 0.13, 0.060, 'metal_dark', [0.78, 0.80, 0.84]);
+      d(0, 0.016, 0.26, Math.PI * 0.5, 0, 0, 0.042, 0.22, 0.042, 'metal_gun', [0.9, 0.9, 0.95], 'cyl');
+      d(0, -0.01, 0.34, 0, 0, 0, 0.050, 0.115, 0.09, 'metal_dark', [0.85, 0.85, 0.9]);
+      // Gloved Hands & Tapered Forearms
+      d(0.01, -0.10, 0.13, -0.2, 0, 0, 0.074, 0.078, 0.105, 'metal_dark', [0.60, 0.64, 0.68], 'sphere');
       d(0.04, -0.15, 0.32, Math.PI * 0.5 + 0.15, -0.12, 0, 0.088, 0.32, 0.092, sleeveMat, [1, 1, 1], 'cyl');
-      d(-0.04, -0.05, -0.26, 0.05, 0.35, 0, 0.078, 0.070, 0.105, 'metal_dark', [0.65, 0.68, 0.72], 'sphere');
-      d(-0.18, -0.14, -0.06, Math.PI * 0.5 + 0.22, 0.55, 0, 0.086, 0.34, 0.088, sleeveMat, [1, 1, 1], 'cyl');
+      d(-0.04, -0.05, -0.27, 0.05, 0.35, 0, 0.076, 0.070, 0.105, 'metal_dark', [0.60, 0.64, 0.68], 'sphere');
+      d(-0.18, -0.14, -0.07, Math.PI * 0.5 + 0.22, 0.55, 0, 0.086, 0.34, 0.088, sleeveMat, [1, 1, 1], 'cyl');
 
     } else if (weaponId === 'ak47') {
-      d(0, 0.01, 0.0, 0, 0, 0, 0.064, 0.088, 0.34, 'metal_gun', [0.88, 0.90, 0.94]);
-      d(0, 0.052, 0.01, 0, 0, 0, 0.052, 0.022, 0.30, 'metal_dark', [0.9, 0.9, 0.95]);
-      d(0, 0.068, -0.14, 0, 0, 0, 0.032, 0.024, 0.05, 'metal_dark', [1, 1, 1]);
-      d(0, 0.005, -0.28, 0, 0, 0, 0.062, 0.064, 0.24, 'wood_ak', [1.1, 1.0, 0.95]);
+      // Stamped Receiver + Ribbed Dust Cover + Animated Charging Handle
+      d(0, 0.01, 0.0, 0, 0, 0, 0.062, 0.086, 0.34, 'metal_gun', [0.86, 0.88, 0.92]);
+      d(0, 0.052, 0.01, 0, 0, 0, 0.050, 0.022, 0.30, 'metal_dark', [0.88, 0.90, 0.94]);
+      d(0.036, 0.028, -0.04 + boltKick, 0, 0, 0, 0.026, 0.014, 0.055, 'metal_chrome', [0.95, 0.95, 0.98]); // Charging handle
+      d(0, 0.068, -0.14, 0, 0, 0, 0.030, 0.024, 0.05, 'metal_dark', [1, 1, 1]); // Rear sight leaf
+      // Laminated Walnut Handguard + Steel Retainer Ferrules
+      d(0, 0.005, -0.28, 0, 0, 0, 0.060, 0.064, 0.24, 'wood_ak', [1.12, 1.0, 0.92]);
+      d(0, 0.006, -0.17, 0, 0, 0, 0.064, 0.068, 0.018, 'metal_dark', [0.8, 0.82, 0.86]);
+      d(0, 0.006, -0.39, 0, 0, 0, 0.064, 0.068, 0.018, 'metal_dark', [0.8, 0.82, 0.86]);
+      // Gas Tube + Barrel + Under-barrel Cleaning Rod + Front Sight Post + Slanted Compensator
       d(0, 0.042, -0.34, Math.PI * 0.5, 0, 0, 0.024, 0.24, 0.024, 'metal_gun', [1, 1, 1], 'cyl');
-      d(0, 0.012, -0.52, Math.PI * 0.5, 0, 0, 0.026, 0.32, 0.026, 'metal_dark', [0.9, 0.92, 0.95], 'cyl');
-      d(0, 0.052, -0.62, 0, 0, 0, 0.014, 0.064, 0.024, 'metal_dark', [1, 1, 1]);
+      d(0, 0.012, -0.53, Math.PI * 0.5, 0, 0, 0.025, 0.34, 0.025, 'metal_dark', [0.88, 0.90, 0.94], 'cyl');
+      d(0, -0.010, -0.50, Math.PI * 0.5, 0, 0, 0.008, 0.24, 0.008, 'metal_gun', [0.9, 0.9, 0.95], 'cyl'); // Cleaning rod
+      d(0, 0.052, -0.63, 0, 0, 0, 0.014, 0.064, 0.024, 'metal_dark', [1, 1, 1]);
+      d(0, 0.012, -0.71, Math.PI * 0.5, 0, 0, 0.030, 0.045, 0.030, 'metal_gun', [0.95, 0.95, 0.98], 'cyl');
+      // Iconic Curved Banana Mag + Wood Grip & Stock
       const magDrop = state.reloading ? -0.11 * Math.sin((state.reloadProgress || 0) * Math.PI) : 0;
-      d(0, -0.095 + magDrop, -0.09, 0.22, 0, 0, 0.038, 0.14, 0.075, 'metal_dark', [0.85, 0.80, 0.78]);
-      d(0, -0.185 + magDrop, -0.13, 0.42, 0, 0, 0.036, 0.12, 0.070, 'metal_dark', [0.85, 0.80, 0.78]);
-      d(0, -0.09, 0.11, -0.35, 0, 0, 0.042, 0.13, 0.060, 'wood_ak', [1, 1, 1]);
-      d(0, -0.015, 0.28, -0.08, 0, 0, 0.054, 0.10, 0.26, 'wood_ak', [1.05, 1.0, 0.95]);
-      d(0.01, -0.10, 0.13, -0.2, 0, 0, 0.074, 0.078, 0.105, 'metal_dark', [0.65, 0.65, 0.68], 'sphere');
+      d(0, -0.095 + magDrop, -0.09, 0.22, 0, 0, 0.036, 0.14, 0.072, 'metal_dark', [0.84, 0.78, 0.74]);
+      d(0, -0.185 + magDrop, -0.13, 0.42, 0, 0, 0.034, 0.12, 0.068, 'metal_dark', [0.84, 0.78, 0.74]);
+      d(0, -0.09, 0.11, -0.35, 0, 0, 0.040, 0.13, 0.058, 'wood_ak', [1, 1, 1]);
+      d(0, -0.015, 0.28, -0.08, 0, 0, 0.052, 0.10, 0.26, 'wood_ak', [1.05, 1.0, 0.95]);
+      // Hands & Forearms
+      d(0.01, -0.10, 0.13, -0.2, 0, 0, 0.074, 0.078, 0.105, 'metal_dark', [0.60, 0.64, 0.68], 'sphere');
       d(0.04, -0.15, 0.32, Math.PI * 0.5 + 0.15, -0.12, 0, 0.088, 0.32, 0.092, sleeveMat, [1, 1, 1], 'cyl');
-      d(-0.04, -0.05, -0.26, 0.05, 0.35, 0, 0.078, 0.070, 0.105, 'metal_dark', [0.65, 0.65, 0.68], 'sphere');
+      d(-0.04, -0.05, -0.26, 0.05, 0.35, 0, 0.076, 0.070, 0.105, 'metal_dark', [0.60, 0.64, 0.68], 'sphere');
       d(-0.18, -0.14, -0.06, Math.PI * 0.5 + 0.22, 0.55, 0, 0.086, 0.34, 0.088, sleeveMat, [1, 1, 1], 'cyl');
 
     } else if (weaponId === 'awp') {
-      d(0, -0.01, -0.04, 0, 0, 0, 0.068, 0.096, 0.56, 'awp_olive', [1.05, 1.05, 1.0]);
-      d(0, -0.02, 0.30, 0, 0, 0, 0.060, 0.11, 0.22, 'awp_olive', [1.0, 1.0, 0.95]);
-      d(0, 0.028, -0.58, Math.PI * 0.5, 0, 0, 0.032, 0.56, 0.032, 'metal_dark', [0.85, 0.88, 0.92], 'cyl');
-      d(0, 0.028, -0.88, 0, 0, 0, 0.046, 0.040, 0.08, 'metal_gun', [1, 1, 1]);
+      // Olive Polymer Chassis + Folded Bipod + Heavy Fluted Barrel + 3-Chamber Muzzle Brake
+      d(0, -0.01, -0.04, 0, 0, 0, 0.066, 0.094, 0.56, 'awp_olive', [1.05, 1.05, 1.0]);
+      d(0, -0.02, 0.30, 0, 0, 0, 0.058, 0.11, 0.22, 'awp_olive', [1.0, 1.0, 0.95]);
+      d(-0.036, -0.04, -0.44, Math.PI * 0.5, 0, 0, 0.016, 0.22, 0.016, 'metal_dark', [0.7, 0.72, 0.76], 'cyl'); // Folded bipod L
+      d( 0.036, -0.04, -0.44, Math.PI * 0.5, 0, 0, 0.016, 0.22, 0.016, 'metal_dark', [0.7, 0.72, 0.76], 'cyl'); // Folded bipod R
+      d(0, 0.028, -0.58, Math.PI * 0.5, 0, 0, 0.030, 0.56, 0.030, 'metal_dark', [0.85, 0.88, 0.92], 'cyl');
+      d(0, 0.028, -0.88, 0, 0, 0, 0.048, 0.038, 0.095, 'metal_gun', [1, 1, 1]);
+      // Scope Rings + Telescopic Tube + Elevation & Windage Turrets
       d(0, 0.078, -0.04, 0, 0, 0, 0.022, 0.042, 0.025, 'metal_dark', [1, 1, 1]);
       d(0, 0.078, -0.18, 0, 0, 0, 0.022, 0.042, 0.025, 'metal_dark', [1, 1, 1]);
-      // Round Telescopic Sniper Scope Tube & Lens Bells
-      d(0, 0.105, -0.11, Math.PI * 0.5, 0, 0, 0.048, 0.34, 0.048, 'metal_dark', [0.85, 0.88, 0.92], 'cyl');
-      d(0, 0.105, -0.29, Math.PI * 0.5, 0, 0, 0.064, 0.09, 0.064, 'metal_gun', [0.95, 0.98, 1.0], 'cyl');
-      d(0, 0.105,  0.07, Math.PI * 0.5, 0, 0, 0.056, 0.07, 0.056, 'metal_gun', [0.95, 0.98, 1.0], 'cyl');
-      d(0.055, 0.03, 0.06, 0, 0, -0.4, 0.06, 0.016, 0.016, 'metal_chrome', [1, 1, 1]);
+      d(0, 0.105, -0.11, Math.PI * 0.5, 0, 0, 0.046, 0.34, 0.046, 'metal_dark', [0.85, 0.88, 0.92], 'cyl');
+      d(0, 0.136, -0.11, 0, 0, 0, 0.022, 0.022, 0.022, 'metal_gun', [1, 1, 1], 'cyl'); // Elevation turret
+      d(0.030, 0.105, -0.11, 0, 0, Math.PI * 0.5, 0.020, 0.022, 0.020, 'metal_gun', [1, 1, 1], 'cyl'); // Windage turret
+      d(0, 0.105, -0.29, Math.PI * 0.5, 0, 0, 0.064, 0.095, 0.064, 'metal_gun', [0.95, 0.98, 1.0], 'cyl');
+      d(0, 0.105,  0.07, Math.PI * 0.5, 0, 0, 0.056, 0.075, 0.056, 'metal_gun', [0.95, 0.98, 1.0], 'cyl');
+      // Animated Bolt Handle Cycling after shot
+      const boltCycle = Math.sin((state.recoil || 0) * Math.PI);
+      d(0.055, 0.032 + boltCycle * 0.025, 0.06 + boltCycle * 0.06, 0, 0, -0.4 + boltCycle * 0.8, 0.062, 0.016, 0.016, 'metal_chrome', [1, 1, 1]);
       const magDrop = state.reloading ? -0.10 * Math.sin((state.reloadProgress || 0) * Math.PI) : 0;
-      d(0, -0.09 + magDrop, -0.12, 0, 0, 0, 0.042, 0.11, 0.09, 'metal_dark', [0.8, 0.8, 0.85]);
-      d(0.01, -0.09, 0.14, -0.2, 0, 0, 0.074, 0.078, 0.105, 'metal_dark', [0.65, 0.68, 0.72], 'sphere');
+      d(0, -0.09 + magDrop, -0.12, 0, 0, 0, 0.040, 0.11, 0.09, 'metal_dark', [0.8, 0.8, 0.85]);
+      d(0.01, -0.09, 0.14, -0.2, 0, 0, 0.074, 0.078, 0.105, 'metal_dark', [0.60, 0.64, 0.68], 'sphere');
       d(0.04, -0.15, 0.34, Math.PI * 0.5 + 0.15, -0.12, 0, 0.088, 0.32, 0.092, sleeveMat, [1, 1, 1], 'cyl');
-      d(-0.04, -0.06, -0.28, 0.05, 0.35, 0, 0.078, 0.070, 0.105, 'metal_dark', [0.65, 0.68, 0.72], 'sphere');
+      d(-0.04, -0.06, -0.28, 0.05, 0.35, 0, 0.076, 0.070, 0.105, 'metal_dark', [0.60, 0.64, 0.68], 'sphere');
       d(-0.18, -0.15, -0.06, Math.PI * 0.5 + 0.22, 0.55, 0, 0.086, 0.34, 0.088, sleeveMat, [1, 1, 1], 'cyl');
 
     } else if (weaponId === 'deagle') {
-      const slideKick = (state.recoil || 0) * 0.055;
-      d(0, 0.04, -0.08 + slideKick, 0, 0, 0, 0.048, 0.056, 0.29, 'metal_chrome', [1.05, 1.05, 1.08]);
-      d(0, 0.048, -0.24, 0, 0, 0, 0.042, 0.046, 0.10, 'metal_gun', [0.95, 0.98, 1.0]);
-      d(0, 0.008, -0.08, 0, 0, 0, 0.044, 0.028, 0.28, 'metal_dark', [0.9, 0.92, 0.95]);
-      d(0, 0.076, -0.27, 0, 0, 0, 0.010, 0.016, 0.016, 'metal_dark', [1, 1, 1]);
-      d(-0.016, 0.074, 0.04 + slideKick, 0, 0, 0, 0.010, 0.014, 0.014, 'metal_dark', [1, 1, 1]);
-      d( 0.016, 0.074, 0.04 + slideKick, 0, 0, 0, 0.010, 0.014, 0.014, 'metal_dark', [1, 1, 1]);
-      d(0, -0.068, 0.02, -0.28, 0, 0, 0.044, 0.135, 0.072, 'metal_dark', [0.75, 0.78, 0.82]);
-      d(0.0, -0.075, 0.03, -0.22, 0, 0, 0.080, 0.086, 0.105, 'metal_dark', [0.65, 0.68, 0.72], 'sphere');
+      const slideKick = (state.recoil || 0) * 0.065;
+      // Exposed inner barrel + heavy brushed-chrome slide blowing back
+      d(0, 0.042, -0.18, Math.PI * 0.5, 0, 0, 0.026, 0.22, 0.026, 'metal_dark', [0.8, 0.84, 0.88], 'cyl');
+      d(0, 0.040, -0.06 + slideKick, 0, 0, 0, 0.048, 0.054, 0.24, 'metal_chrome', [1.06, 1.06, 1.10]);
+      d(0, 0.046, -0.24, 0, 0, 0, 0.040, 0.044, 0.11, 'metal_chrome', [0.98, 1.0, 1.04]);
+      d(0, 0.008, -0.08, 0, 0, 0, 0.044, 0.028, 0.28, 'metal_dark', [0.88, 0.90, 0.94]);
+      // Glowing 3-Dot Tritium Sights
+      d(0, 0.074, -0.27, 0, 0, 0, 0.008, 0.015, 0.014, 'metal_dark', [1, 1, 1]);
+      d(0, 0.078, -0.265, 0, 0, 0, 0.005, 0.005, 0.005, 'visor_ct', [0.5, 1.0, 0.7], 'sphere');
+      d(-0.016, 0.073, 0.04 + slideKick, 0, 0, 0, 0.009, 0.014, 0.014, 'metal_dark', [1, 1, 1]);
+      d( 0.016, 0.073, 0.04 + slideKick, 0, 0, 0, 0.009, 0.014, 0.014, 'metal_dark', [1, 1, 1]);
+      d(0, -0.068, 0.02, -0.28, 0, 0, 0.042, 0.135, 0.070, 'metal_dark', [0.72, 0.75, 0.80]);
+      d(0.0, -0.075, 0.03, -0.22, 0, 0, 0.080, 0.086, 0.105, 'metal_dark', [0.60, 0.64, 0.68], 'sphere');
       d(0.05, -0.15, 0.22, Math.PI * 0.5 + 0.22, -0.18, 0, 0.086, 0.30, 0.088, sleeveMat, [1, 1, 1], 'cyl');
       d(-0.07, -0.15, 0.22, Math.PI * 0.5 + 0.22,  0.22, 0, 0.082, 0.28, 0.084, sleeveMat, [1, 1, 1], 'cyl');
 
     } else if (weaponId === 'he') {
-      // Rounded HE Frag Grenade
       d(0, 0.02, -0.02, 0.1, 0, -0.1, 0.105, 0.125, 0.105, 'awp_olive', [1.0, 1.05, 0.95], 'sphere');
       d(0, 0.04, -0.02, 0.1, 0, -0.1, 0.102, 0.022, 0.102, 'hazard', [1.05, 1.0, 0.85], 'cyl');
       d(0, 0.095, -0.02, 0.1, 0, -0.1, 0.044, 0.042, 0.044, 'metal_gun', [1, 1, 1], 'cyl');
       d(0.052, 0.045, -0.02, 0.1, 0, -0.22, 0.016, 0.105, 0.024, 'metal_dark', [0.85, 0.88, 0.92]);
       d(-0.048, 0.095, -0.02, 0, 0, 0, 0.036, 0.036, 0.012, 'metal_chrome', [1.1, 1.1, 1.1], 'sphere');
-      d(0.0, -0.035, 0.01, 0.15, 0, -0.1, 0.092, 0.078, 0.105, 'metal_dark', [0.65, 0.68, 0.72], 'sphere');
+      d(0.0, -0.035, 0.01, 0.15, 0, -0.1, 0.092, 0.078, 0.105, 'metal_dark', [0.60, 0.64, 0.68], 'sphere');
       d(0.05, -0.13, 0.20, Math.PI * 0.5 + 0.25, -0.15, 0, 0.088, 0.30, 0.090, sleeveMat, [1, 1, 1], 'cyl');
 
     } else if (weaponId === 'smoke') {
-      // Cylindrical Smoke Grenade Canister
       d(0, 0.02, -0.02, 0.08, 0, -0.08, 0.078, 0.155, 0.078, 'metal_gun', [0.85, 0.92, 0.94], 'cyl');
       d(0, 0.05, -0.02, 0.08, 0, -0.08, 0.082, 0.028, 0.082, 'visor_ct', [0.95, 1.0, 1.0], 'cyl');
       d(0, 0.112, -0.02, 0.08, 0, -0.08, 0.044, 0.036, 0.044, 'metal_dark', [0.9, 0.92, 0.95], 'cyl');
       d(0.045, 0.055, -0.02, 0.08, 0, -0.16, 0.014, 0.115, 0.022, 'metal_dark', [0.85, 0.88, 0.92]);
       d(-0.042, 0.112, -0.02, 0, 0, 0, 0.034, 0.034, 0.012, 'metal_chrome', [1.1, 1.1, 1.1], 'sphere');
-      d(0.0, -0.04, 0.01, 0.15, 0, -0.1, 0.092, 0.078, 0.105, 'metal_dark', [0.65, 0.68, 0.72], 'sphere');
+      d(0.0, -0.04, 0.01, 0.15, 0, -0.1, 0.092, 0.078, 0.105, 'metal_dark', [0.60, 0.64, 0.68], 'sphere');
       d(0.05, -0.13, 0.20, Math.PI * 0.5 + 0.25, -0.15, 0, 0.088, 0.30, 0.090, sleeveMat, [1, 1, 1], 'cyl');
 
     } else if (weaponId === 'flash') {
-      // Cylindrical Flashbang Grenade
       d(0, 0.02, -0.02, 0.08, 0, -0.08, 0.072, 0.150, 0.072, 'metal_chrome', [0.85, 0.88, 0.94], 'cyl');
       d(0, 0.045, -0.02, 0.08, 0, -0.08, 0.076, 0.028, 0.076, 'container_blue', [1.1, 1.25, 1.4], 'cyl');
       d(0, -0.02, -0.02, 0.08, 0, -0.08, 0.076, 0.018, 0.076, 'metal_dark', [0.7, 0.72, 0.78], 'cyl');
       d(0, 0.108, -0.02, 0.08, 0, -0.08, 0.042, 0.036, 0.042, 'metal_dark', [0.9, 0.92, 0.95], 'cyl');
       d(0.042, 0.055, -0.02, 0.08, 0, -0.16, 0.014, 0.11, 0.022, 'metal_dark', [0.85, 0.88, 0.92]);
       d(-0.040, 0.108, -0.02, 0, 0, 0, 0.032, 0.032, 0.012, 'metal_chrome', [1.1, 1.1, 1.1], 'sphere');
-      d(0.0, -0.04, 0.01, 0.15, 0, -0.1, 0.092, 0.078, 0.105, 'metal_dark', [0.65, 0.68, 0.72], 'sphere');
+      d(0.0, -0.04, 0.01, 0.15, 0, -0.1, 0.092, 0.078, 0.105, 'metal_dark', [0.60, 0.64, 0.68], 'sphere');
       d(0.05, -0.13, 0.20, Math.PI * 0.5 + 0.25, -0.15, 0, 0.088, 0.30, 0.090, sleeveMat, [1, 1, 1], 'cyl');
 
     } else {
-      // Tactical Combat Knife
       d(0, -0.04, 0.02, 0.35, 0, -0.2, 0.036, 0.044, 0.14, 'metal_dark', [0.7, 0.72, 0.75]);
       d(0, 0.005, -0.055, 0.35, 0, -0.2, 0.022, 0.082, 0.018, 'metal_gun', [1, 1, 1]);
       d(0, 0.065, -0.18, 0.35, 0, -0.2, 0.010, 0.048, 0.22, 'metal_chrome', [1.05, 1.08, 1.12]);
       d(0, 0.105, -0.29, 0.55, 0, -0.2, 0.009, 0.032, 0.07, 'metal_chrome', [1.05, 1.08, 1.12]);
-      d(0.0, -0.045, 0.03, 0.30, 0, -0.2, 0.078, 0.082, 0.105, 'metal_dark', [0.65, 0.68, 0.72], 'sphere');
+      d(0.0, -0.045, 0.03, 0.30, 0, -0.2, 0.078, 0.082, 0.105, 'metal_dark', [0.60, 0.64, 0.68], 'sphere');
       d(0.05, -0.13, 0.20, Math.PI * 0.5 + 0.25, -0.15, 0, 0.088, 0.30, 0.090, sleeveMat, [1, 1, 1], 'cyl');
     }
   }
@@ -3420,11 +3863,13 @@ html, body {
 })(window);
 
 
-/* === local-net-shim === */
-
+/* === js/net.js === */
 (function (root) {
   'use strict';
 
+  // ==========================================================================
+  // Embedded Offline Solo Match Engine (runs in-browser for 单机游戏 mode)
+  // ==========================================================================
   class LocalMatchEngine {
     constructor(onMessage) {
       this.onMessage = onMessage;
@@ -3449,19 +3894,15 @@ html, body {
     }
 
     start() {
+      this.stop();
       this.syncBots();
-      setTimeout(() => {
-        this.emit({
-          type: 'welcome',
-          id: this.myId,
-          winScore: this.winScore,
-          botsPerTeam: this.botsPerTeam,
-          ips: [],
-          port: 3000,
-          localMode: true,
-        });
-      }, 30);
+      this.emit({ type: 'welcome', id: this.myId, winScore: this.winScore, botsPerTeam: this.botsPerTeam, ips: [], port: 3000, localMode: true });
+      this.lastTick = Date.now();
       this.timer = setInterval(() => this.tick(), 50);
+    }
+
+    stop() {
+      if (this.timer) { clearInterval(this.timer); this.timer = null; }
     }
 
     emit(msg) {
@@ -3520,14 +3961,14 @@ html, body {
     }
 
     send(msg) {
-      if (msg.type === 'join') {
+      if (msg.type === 'join' || msg.type === 'create_room') {
         const team = msg.team === 'T' ? 'T' : 'CT';
         if (typeof msg.botsPerTeam === 'number') this.botsPerTeam = Math.max(0, Math.min(5, msg.botsPerTeam));
         const p = this.makePlayer(this.myId, msg.name || '特种兵01', team, false);
         this.players.set(this.myId, p);
         this.syncBots();
-        this.emit({ type: 'joined', id: p.id, team: p.team, x: p.x, y: p.y, z: p.z, yaw: p.yaw, hp: p.hp });
-        this.emit({ type: 'chat', system: true, text: p.name + ' 加入了单机离线实战模式 (' + (team === 'CT' ? '保卫者 CT' : '潜伏者 T') + ')' });
+        this.emit({ type: 'joined', id: p.id, team: p.team, x: p.x, y: p.y, z: p.z, yaw: p.yaw, hp: p.hp, solo: true, winScore: this.winScore, botsPerTeam: this.botsPerTeam });
+        this.emit({ type: 'chat', system: true, text: `${p.name} 进入了单机离线对战 (${team === 'CT' ? '保卫者 CT' : '潜伏者 T'})` });
       } else if (msg.type === 'move') {
         const p = this.players.get(this.myId);
         if (!p || !p.alive) return;
@@ -3547,7 +3988,7 @@ html, body {
         if (!p) return;
         p.team = p.team === 'CT' ? 'T' : 'CT';
         this.respawn(p);
-        this.emit({ type: 'joined', id: p.id, team: p.team, x: p.x, y: p.y, z: p.z, yaw: p.yaw, hp: p.hp });
+        this.emit({ type: 'joined', id: p.id, team: p.team, x: p.x, y: p.y, z: p.z, yaw: p.yaw, hp: p.hp, solo: true });
       } else if (msg.type === 'chat') {
         const p = this.players.get(this.myId);
         if (p && msg.text) this.emit({ type: 'chat', name: p.name, team: p.team, text: msg.text });
@@ -3641,10 +4082,7 @@ html, body {
       }
 
       for (const p of this.players.values()) {
-        if (!p.alive) {
-          if (p.respawnAt && now >= p.respawnAt) this.respawn(p);
-          continue;
-        }
+        if (!p.alive) { if (p.respawnAt && now >= p.respawnAt) this.respawn(p); continue; }
         if (!p.isBot) continue;
 
         let target = null, bestDist = 42;
@@ -3695,7 +4133,6 @@ html, body {
         if (p.y < 0) { p.y = 0; p.vy = 0; }
       }
 
-      // Step grenades
       const r = 0.12;
       for (let i = this.grenades.length - 1; i >= 0; i--) {
         const g = this.grenades[i];
@@ -3744,7 +4181,7 @@ html, body {
       for (let i = this.smokes.length - 1; i >= 0; i--) if (now >= this.smokes[i].until) this.smokes.splice(i, 1);
 
       this.emit({
-        type: 'state', t: now, scoreCT: this.scoreCT, scoreT: this.scoreT, botsPerTeam: this.botsPerTeam,
+        type: 'state', t: now, scoreCT: this.scoreCT, scoreT: this.scoreT, botsPerTeam: this.botsPerTeam, winScore: this.winScore,
         players: Array.from(this.players.values()),
         grenades: this.grenades.map((g) => ({ id: g.id, kind: g.kind, x: g.x, y: g.y, z: g.z })),
         smokes: this.smokes.map((s) => ({ id: s.id, x: s.x, y: s.y, z: s.z, radius: s.radius, age: now - s.createdAt, rem: Math.max(0, s.until - now) })),
@@ -3752,63 +4189,123 @@ html, body {
     }
   }
 
+  // ==========================================================================
+  // Dual-Mode Network Client (Solo Local Engine OR LAN WebSocket Server)
+  // ==========================================================================
   class NetClient {
     constructor(handlers) {
       this.handlers = handlers || {};
       this.ws = null;
       this.local = null;
+      this.mode = 'solo'; // 'solo' | 'lan'
       this.connected = false;
       this.myId = null;
+      this.serverHost = (location.protocol === 'http:' || location.protocol === 'https:') ? location.host : 'localhost:3000';
     }
 
-    connect() {
-      // Automatically run in offline single-file mode if opened via file://
-      if (location.protocol === 'file:' || !location.host) {
-        this._startLocal();
-        return;
-      }
-      const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+    parseHostInput(raw) {
+      let s = String(raw || '').trim();
+      let roomCode = '';
+      if (!s) return { host: this.serverHost, roomCode: '' };
       try {
-        this.ws = new WebSocket(proto + '//' + location.host);
+        const u = new URL(/^https?:\/\//i.test(s) ? s : 'http://' + s);
+        roomCode = u.searchParams.get('room') || '';
+        const host = u.port ? `${u.hostname}:${u.port}` : `${u.hostname}:3000`;
+        return { host, roomCode };
       } catch (e) {
-        this._startLocal();
-        return;
+        return { host: s.includes(':') ? s : s + ':3000', roomCode: '' };
       }
-      let opened = false;
-      this.ws.onopen = () => {
-        opened = true;
-        this.connected = true;
-        if (this.handlers.onConnect) this.handlers.onConnect();
-      };
-      this.ws.onmessage = (ev) => {
-        let msg; try { msg = JSON.parse(ev.data); } catch (e) { return; }
-        if (msg.type === 'welcome') this.myId = msg.id;
-        if (this.handlers.onMessage) this.handlers.onMessage(msg);
-      };
-      this.ws.onclose = () => {
-        if (!opened) {
-          this._startLocal();
-        } else {
-          this.connected = false;
-          if (this.handlers.onDisconnect) this.handlers.onDisconnect();
-        }
-      };
     }
 
-    _startLocal() {
-      if (this.local) return;
+    async probeServer(hostPort) {
+      const host = hostPort || this.serverHost;
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), 2200);
+      try {
+        const res = await fetch(`http://${host}/api/info`, { signal: ctrl.signal, cache: 'no-store' });
+        clearTimeout(timer);
+        if (!res.ok) return null;
+        return await res.json();
+      } catch (e) {
+        clearTimeout(timer);
+        return null;
+      }
+    }
+
+    disconnectAll() {
+      if (this.local) { this.local.stop(); this.local = null; }
+      if (this.ws) {
+        try { this.ws.onclose = null; this.ws.close(); } catch (e) {}
+        this.ws = null;
+      }
+      this.connected = false;
+    }
+
+    startSolo() {
+      this.disconnectAll();
+      this.mode = 'solo';
       this.local = new LocalMatchEngine((msg) => {
         if (msg.type === 'welcome') this.myId = msg.id;
         if (this.handlers.onMessage) this.handlers.onMessage(msg);
       });
       this.connected = true;
-      if (this.handlers.onConnect) this.handlers.onConnect();
+      if (this.handlers.onConnect) this.handlers.onConnect('solo');
       this.local.start();
     }
 
+    connectLAN(hostPort) {
+      return new Promise((resolve, reject) => {
+        this.disconnectAll();
+        this.mode = 'lan';
+        const host = hostPort || this.serverHost;
+        this.serverHost = host;
+        const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+        const ws = new WebSocket(`${proto}//${host}`);
+        this.ws = ws;
+
+        let settled = false;
+        const timeout = setTimeout(() => {
+          if (!settled) {
+            settled = true;
+            try { ws.close(); } catch (e) {}
+            reject(new Error('连接局域网服务器超时'));
+          }
+        }, 3500);
+
+        ws.onopen = () => {
+          clearTimeout(timeout);
+          this.connected = true;
+          if (this.handlers.onConnect) this.handlers.onConnect('lan', host);
+          if (!settled) { settled = true; resolve(true); }
+        };
+
+        ws.onmessage = (ev) => {
+          let msg;
+          try { msg = JSON.parse(ev.data); } catch (e) { return; }
+          if (msg.type === 'welcome') this.myId = msg.id;
+          if (this.handlers.onMessage) this.handlers.onMessage(msg);
+        };
+
+        ws.onerror = () => {
+          clearTimeout(timeout);
+          if (!settled) { settled = true; reject(new Error(`无法连接 ${host}`)); }
+        };
+
+        ws.onclose = () => {
+          clearTimeout(timeout);
+          this.connected = false;
+          if (this.handlers.onDisconnect) this.handlers.onDisconnect();
+          if (!settled) { settled = true; reject(new Error(`无法连接 ${host}`)); }
+        };
+      });
+    }
+
     send(obj) {
-      if (this.local) this.local.send(obj);
-      else if (this.ws && this.ws.readyState === WebSocket.OPEN) this.ws.send(JSON.stringify(obj));
+      if (this.mode === 'solo' && this.local) {
+        this.local.send(obj);
+      } else if (this.ws && this.ws.readyState === WebSocket.OPEN) {
+        this.ws.send(JSON.stringify(obj));
+      }
     }
   }
 
@@ -3852,12 +4349,32 @@ html, body {
   const botValEl = document.getElementById('botCountVal');
   const btnPlayEl = document.getElementById('btnPlay');
 
+  const modeTabsEl = document.getElementById('modeTabs');
+  const lanPanelEl = document.getElementById('lanPanel');
+  const lanCreateViewEl = document.getElementById('lanCreateView');
+  const lanJoinViewEl = document.getElementById('lanJoinView');
+  const serverNotRunningBoxEl = document.getElementById('serverNotRunningBox');
+  const roomNameInputEl = document.getElementById('roomNameInput');
+  const joinHostInputEl = document.getElementById('joinHostInput');
+  const joinCodeInputEl = document.getElementById('joinCodeInput');
+  const roomListBoxEl = document.getElementById('roomListBox');
+  const hostInviteBoxEl = document.getElementById('hostInviteBox');
+  const roomRoleBadgeEl = document.getElementById('roomRoleBadge');
+  const roomCodeLabelEl = document.getElementById('roomCodeLabel');
+  const inviteUrlInputEl = document.getElementById('inviteUrlInput');
+  const lobbyErrorEl = document.getElementById('lobbyError');
+  const lobbyFooterEl = document.getElementById('lobbyFooter');
+
   const scoreCTEl = document.getElementById('scoreCT');
   const scoreTEl = document.getElementById('scoreT');
   const winGoalEl = document.getElementById('winGoal');
   const hpValEl = document.getElementById('hpValue');
   const hpBarEl = document.getElementById('hpBar');
   const myTeamBadgeEl = document.getElementById('myTeamBadge');
+  const postureBadgeEl = document.getElementById('postureBadge');
+  const reloadKeyHintEl = document.getElementById('reloadKeyHint');
+  const reloadBarWrapEl = document.getElementById('reloadBarWrap');
+  const reloadBarFillEl = document.getElementById('reloadBarFill');
   const weaponNameEl = document.getElementById('weaponName');
   const ammoClipEl = document.getElementById('ammoClip');
   const ammoResEl = document.getElementById('ammoReserve');
@@ -3905,6 +4422,14 @@ html, body {
   let chatOpen = false;
   let selectedTeam = 'CT';
   let selectedPrimary = 'm4a1';
+  let selectedMode = 'solo';     // 'solo' | 'lan'
+  let lanAction = 'create';      // 'create' | 'join'
+  let selectedWinScore = 40;
+  let currentRoomCode = '';
+  let amHost = false;
+  let serverLanIPs = [];
+  let serverPort = 3000;
+  let lanServerOnline = false;
 
   const me = {
     id: null,
@@ -3915,10 +4440,12 @@ html, body {
     yaw: 0, pitch: 0,
     eyeH: 1.62,
     crouch: false,
+    crouchToggled: false,
     grounded: true,
     hp: 100,
     alive: true,
     weapon: 'm4a1',
+    prevWeapon: 'deagle',
     primary: 'm4a1',
     zoomStage: 0,
     currentFov: 74,
@@ -3938,10 +4465,29 @@ html, body {
     reloadStart: 0,
     nextFireAt: 0,
     recoil: 0,
+    sprayCount: 0,
+    lastShotAt: 0,
+    equipAmt: 0,
+    landDip: 0,
+    wasGrounded: true,
     bobPhase: 0,
     swayX: 0,
     swayY: 0,
     stepTimer: 0,
+  };
+
+  // Authentic CS-style recoil spray patterns (pitch climb, yaw horizontal sway per consecutive shot)
+  const SPRAY_PATTERNS = {
+    ak47: [
+      [0.010, 0.000], [0.018, 0.002], [0.025, -0.003], [0.028, 0.005], [0.026, -0.008],
+      [0.020, 0.012], [0.014, 0.016], [0.008, 0.018], [0.005, -0.016], [0.004, -0.020],
+      [0.003, -0.018], [0.003, 0.015], [0.003, 0.018], [0.002, -0.014],
+    ],
+    m4a1: [
+      [0.007, 0.000], [0.012, 0.001], [0.016, -0.002], [0.018, 0.003], [0.016, -0.005],
+      [0.012, 0.008], [0.008, 0.011], [0.005, 0.010], [0.004, -0.011], [0.003, -0.013],
+      [0.002, 0.010], [0.002, 0.012],
+    ],
   };
 
   // Remote players, grenades & smokes
@@ -3974,37 +4520,64 @@ html, body {
   // Networking
   // =========================================================================
   const net = new window.NetClient({
-    onConnect: () => {
-      connDotEl.classList.add('online');
-      lanAddrEl.textContent = `已连接 · 联机地址: ${lanUrlDisplay}`;
+    onConnect: (mode, host) => {
+      if (mode === 'lan') {
+        lanServerOnline = true;
+        connDotEl.classList.add('online');
+        serverNotRunningBoxEl.classList.add('hidden');
+        lanAddrEl.textContent = `已连接局域网服务: ${host}`;
+      }
     },
     onDisconnect: () => {
-      connDotEl.classList.remove('online');
-      lanAddrEl.textContent = '连接断开，正在重连...';
+      if (selectedMode === 'lan') {
+        lanServerOnline = false;
+        connDotEl.classList.remove('online');
+        lanAddrEl.textContent = '局域网连接已断开';
+      }
     },
     onMessage: (msg) => {
       if (msg.type === 'welcome') {
         me.id = msg.id;
-        winGoalEl.textContent = msg.winScore || 40;
+        if (msg.winScore) winGoalEl.textContent = msg.winScore;
         if (typeof msg.botsPerTeam === 'number') {
           botSliderEl.value = msg.botsPerTeam;
           botValEl.textContent = msg.botsPerTeam;
         }
         if (msg.ips && msg.ips.length > 0) {
-          lanUrlDisplay = `http://${msg.ips[0]}:${msg.port}`;
+          serverLanIPs = msg.ips;
+          serverPort = msg.port || 3000;
+          lanUrlDisplay = `http://${msg.ips[0]}:${serverPort}`;
+          lanAddrEl.textContent = `局域网服务就绪 · 本机地址: ${lanUrlDisplay}`;
+          document.getElementById('sbLanInfo').textContent = lanUrlDisplay;
         }
-        lanAddrEl.textContent = msg.localMode ? "本地离线单机模式 · 内置 AI 实战 (局域网联机请运行 node server.js)" : `局域网联机地址: ${lanUrlDisplay}`;
-        document.getElementById('sbLanInfo').textContent = lanUrlDisplay;
+        if (msg.rooms) renderRoomList(msg.rooms);
+      } else if (msg.type === 'room_list') {
+        if (msg.ips && msg.ips.length > 0) { serverLanIPs = msg.ips; serverPort = msg.port || 3000; }
+        renderRoomList(msg.rooms || []);
+      } else if (msg.type === 'room_error') {
+        showLobbyError(msg.text || '加入房间失败');
+      } else if (msg.type === 'host_changed') {
+        amHost = (msg.hostId === me.id);
+        updateHostInviteUI();
       } else if (msg.type === 'joined') {
         joined = true;
+        hideLobbyError();
         me.team = msg.team;
         me.x = msg.x; me.y = msg.y; me.z = msg.z;
         me.vx = me.vy = me.vz = 0;
         me.yaw = msg.yaw; me.pitch = 0;
         me.hp = msg.hp; me.alive = true;
+        if (msg.winScore) winGoalEl.textContent = msg.winScore;
+        currentRoomCode = msg.roomCode || '';
+        amHost = !!msg.isHost;
+        updateHostInviteUI();
         resetAllAmmo();
         updateTeamBadge();
         updateHUD();
+        inGame = true;
+        lobbyEl.classList.add('hidden');
+        hudEl.classList.remove('hidden');
+        lockPointer();
       } else if (msg.type === 'respawn') {
         if (msg.id === me.id) {
           me.x = msg.x; me.y = msg.y; me.z = msg.z;
@@ -4141,11 +4714,180 @@ html, body {
       }
     },
   });
-  net.connect();
+  // =========================================================================
+  // UI Wiring (Solo vs LAN Mode, Create Host, Join Room, Invite Link Copy)
+  // =========================================================================
+  function showLobbyError(txt) {
+    lobbyErrorEl.textContent = txt;
+    lobbyErrorEl.classList.remove('hidden');
+  }
+  function hideLobbyError() {
+    lobbyErrorEl.classList.add('hidden');
+  }
 
-  // =========================================================================
-  // UI Wiring (Lobby, Controls, Chat, Scoreboard)
-  // =========================================================================
+  function updateHostInviteUI() {
+    if (selectedMode === 'lan' && currentRoomCode) {
+      hostInviteBoxEl.classList.remove('hidden');
+      roomRoleBadgeEl.textContent = amHost ? '你是房主' : '已加入房间';
+      roomRoleBadgeEl.style.background = amHost ? '#e07a24' : '#2b6cb0';
+      roomCodeLabelEl.textContent = `房间号: ${currentRoomCode}`;
+      const base = serverLanIPs.length > 0 ? `http://${serverLanIPs[0]}:${serverPort}` : `http://${net.serverHost}`;
+      inviteUrlInputEl.value = `${base}/?room=${currentRoomCode}`;
+      document.getElementById('sbLanInfo').textContent = `房间 ${currentRoomCode} · ${inviteUrlInputEl.value}`;
+    } else {
+      hostInviteBoxEl.classList.add('hidden');
+    }
+  }
+
+  function renderRoomList(list) {
+    if (!list || list.length === 0) {
+      roomListBoxEl.innerHTML = '<div class="room-empty">当前服务器暂无活跃房间，可切换到「创建游戏」当房主</div>';
+      return;
+    }
+    roomListBoxEl.innerHTML = list.map((r) =>
+      `<div class="room-item">` +
+        `<div><b>${escapeHtml(r.name)}</b> <span style="color:#f6ad55">#${escapeHtml(r.code)}</span>` +
+        `<div style="font-size:11px;color:#8fa6bc">房主: ${escapeHtml(r.hostName)} · 真人 ${r.humans} · 比分 ${r.scoreCT}:${r.scoreT}</div></div>` +
+        `<button class="mini-btn accent-btn" data-join-code="${escapeHtml(r.code)}">加入</button>` +
+      `</div>`
+    ).join('');
+    roomListBoxEl.querySelectorAll('[data-join-code]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        joinCodeInputEl.value = btn.dataset.joinCode;
+        btnPlayEl.click();
+      });
+    });
+  }
+
+  function updatePlayButtonLabel() {
+    if (joined && inGame) {
+      btnPlayEl.textContent = '继续战斗';
+    } else if (selectedMode === 'solo') {
+      btnPlayEl.textContent = '开始单机实战';
+    } else if (lanAction === 'create') {
+      btnPlayEl.textContent = '创建房间并作为房主开战';
+    } else {
+      btnPlayEl.textContent = '加入局域网房间';
+    }
+  }
+
+  async function checkLocalLanServer(customHost) {
+    hideLobbyError();
+    const targetHost = customHost || ((location.protocol === 'http:' || location.protocol === 'https:') ? location.host : 'localhost:3000');
+    lanAddrEl.textContent = `正在检测局域网服务 (${targetHost})...`;
+    connDotEl.classList.remove('online');
+    const info = await net.probeServer(targetHost);
+    if (info && info.ok) {
+      lanServerOnline = true;
+      serverLanIPs = info.ips || [];
+      serverPort = info.port || 3000;
+      net.serverHost = targetHost;
+      connDotEl.classList.add('online');
+      serverNotRunningBoxEl.classList.add('hidden');
+      const lanStr = serverLanIPs.length > 0 ? `http://${serverLanIPs[0]}:${serverPort}` : `http://${targetHost}`;
+      lanAddrEl.textContent = `局域网服务运行中 · 邀请地址: ${lanStr}`;
+      renderRoomList(info.rooms || []);
+      return true;
+    } else {
+      lanServerOnline = false;
+      connDotEl.classList.remove('online');
+      lanAddrEl.textContent = `未检测到局域网服务 (${targetHost})`;
+      if (lanAction === 'create') serverNotRunningBoxEl.classList.remove('hidden');
+      renderRoomList([]);
+      return false;
+    }
+  }
+
+  function setMode(mode) {
+    selectedMode = mode;
+    hideLobbyError();
+    modeTabsEl.querySelectorAll('.mode-tab').forEach((b) => b.classList.toggle('active', b.dataset.mode === mode));
+    lanPanelEl.classList.toggle('hidden', mode !== 'lan');
+    lobbyFooterEl.textContent = mode === 'solo'
+      ? '单机模式零依赖离线即玩 · 切换上方「局域网联机」可创建房间邀请好友'
+      : '房主创建房间后可一键复制局域网地址发给同 Wi-Fi 好友直接加入';
+    updatePlayButtonLabel();
+    if (mode === 'lan') {
+      const parsed = net.parseHostInput(joinHostInputEl.value);
+      checkLocalLanServer(lanAction === 'join' && joinHostInputEl.value.trim() ? parsed.host : null);
+    }
+  }
+
+  function setLanAction(action) {
+    lanAction = action;
+    hideLobbyError();
+    document.querySelectorAll('#lanSubTabs .sub-tab').forEach((b) => b.classList.toggle('active', b.dataset.action === action));
+    lanCreateViewEl.classList.toggle('hidden', action !== 'create');
+    lanJoinViewEl.classList.toggle('hidden', action !== 'join');
+    if (action === 'join') serverNotRunningBoxEl.classList.add('hidden');
+    updatePlayButtonLabel();
+    if (selectedMode === 'lan') {
+      const parsed = net.parseHostInput(joinHostInputEl.value);
+      checkLocalLanServer(action === 'join' && joinHostInputEl.value.trim() ? parsed.host : null);
+    }
+  }
+
+  modeTabsEl.querySelectorAll('.mode-tab').forEach((btn) => {
+    btn.addEventListener('click', () => setMode(btn.dataset.mode));
+  });
+  document.querySelectorAll('#lanSubTabs .sub-tab').forEach((btn) => {
+    btn.addEventListener('click', () => setLanAction(btn.dataset.action));
+  });
+  document.querySelectorAll('#winScoreSelect .choice-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('#winScoreSelect .choice-btn').forEach((b) => b.classList.remove('active'));
+      btn.classList.add('active');
+      selectedWinScore = parseInt(btn.dataset.score, 10) || 40;
+    });
+  });
+
+  document.getElementById('btnCopyInvite').addEventListener('click', () => {
+    const val = inviteUrlInputEl.value;
+    if (!val) return;
+    navigator.clipboard && navigator.clipboard.writeText(val).catch(() => {});
+    const b = document.getElementById('btnCopyInvite');
+    b.textContent = '已复制 ✓';
+    setTimeout(() => { b.textContent = '复制地址'; }, 1600);
+  });
+
+  document.getElementById('btnCopyCmd').addEventListener('click', () => {
+    navigator.clipboard && navigator.clipboard.writeText('node server.js').catch(() => {});
+    const b = document.getElementById('btnCopyCmd');
+    b.textContent = '已复制 ✓';
+    setTimeout(() => { b.textContent = '复制命令'; }, 1600);
+  });
+
+  document.getElementById('btnRetryServer').addEventListener('click', () => checkLocalLanServer());
+
+  document.getElementById('btnRefreshRooms').addEventListener('click', () => {
+    const parsed = net.parseHostInput(joinHostInputEl.value);
+    if (parsed.roomCode) joinCodeInputEl.value = parsed.roomCode;
+    checkLocalLanServer(parsed.host);
+  });
+
+  joinHostInputEl.addEventListener('input', () => {
+    const parsed = net.parseHostInput(joinHostInputEl.value);
+    if (parsed.roomCode) joinCodeInputEl.value = parsed.roomCode;
+  });
+
+  // Start background preview with solo bots or parse URL invite params (?room=XXXX / ?action=host)
+  const urlParams = new URLSearchParams(location.search);
+  const urlRoom = urlParams.get('room');
+  const urlAction = urlParams.get('action');
+  if (location.protocol === 'http:' || location.protocol === 'https:') {
+    joinHostInputEl.value = location.host;
+  }
+  if (urlRoom) {
+    joinCodeInputEl.value = urlRoom;
+    setMode('lan');
+    setLanAction('join');
+  } else if (urlAction === 'host') {
+    setMode('lan');
+    setLanAction('create');
+  } else {
+    // Default ready in Solo mode with live background orbital view
+    net.startSolo();
+  }
   document.querySelectorAll('#teamSelect .choice-btn').forEach((btn) => {
     btn.addEventListener('click', () => {
       document.querySelectorAll('#teamSelect .choice-btn').forEach((b) => b.classList.remove('active'));
@@ -4176,27 +4918,76 @@ html, body {
     } catch (e) {}
   }
 
-  btnPlayEl.addEventListener('click', () => {
+  btnPlayEl.addEventListener('click', async () => {
     sound.init();
+    hideLobbyError();
     me.name = playerNameEl.value.trim() || '特种兵01';
     me.primary = selectedPrimary;
     me.weapon = selectedPrimary;
 
-    if (!joined) {
+    // If already in an active match and just resuming from pause/B menu
+    if (joined && inGame && ((selectedMode === 'solo' && net.mode === 'solo') || (selectedMode === 'lan' && net.mode === 'lan' && currentRoomCode))) {
+      if (me.team !== selectedTeam) net.send({ type: 'switch_team' });
+      lobbyEl.classList.add('hidden');
+      hudEl.classList.remove('hidden');
+      updateHUD();
+      lockPointer();
+      return;
+    }
+
+    if (selectedMode === 'solo') {
+      currentRoomCode = '';
+      amHost = false;
+      updateHostInviteUI();
+      if (net.mode !== 'solo' || !net.local) net.startSolo();
       net.send({
         type: 'join',
         name: me.name,
         team: selectedTeam,
         botsPerTeam: parseInt(botSliderEl.value, 10),
       });
-    } else if (me.team !== selectedTeam) {
-      net.send({ type: 'switch_team' });
+      return;
     }
-    inGame = true;
-    lobbyEl.classList.add('hidden');
-    hudEl.classList.remove('hidden');
-    updateHUD();
-    lockPointer();
+
+    // LAN Mode: Create Room (Host) or Join Room
+    let targetHost = (location.protocol === 'http:' || location.protocol === 'https:') ? location.host : 'localhost:3000';
+    let roomCode = '';
+    if (lanAction === 'join') {
+      const parsed = net.parseHostInput(joinHostInputEl.value);
+      targetHost = parsed.host || targetHost;
+      roomCode = joinCodeInputEl.value.trim() || parsed.roomCode || '';
+    }
+
+    btnPlayEl.disabled = true;
+    btnPlayEl.textContent = lanAction === 'create' ? '正在创建局域网房间...' : '正在连接房主...';
+    try {
+      await net.connectLAN(targetHost);
+      if (lanAction === 'create') {
+        net.send({
+          type: 'create_room',
+          name: me.name,
+          team: selectedTeam,
+          roomName: roomNameInputEl.value.trim() || `${me.name} 的运输船`,
+          botsPerTeam: parseInt(botSliderEl.value, 10),
+          winScore: selectedWinScore,
+        });
+      } else {
+        net.send({
+          type: 'join_room',
+          name: me.name,
+          team: selectedTeam,
+          roomCode,
+        });
+      }
+    } catch (err) {
+      showLobbyError(lanAction === 'create'
+        ? '未检测到本地局域网服务，请先双击「启动局域网CS.command / .bat」或运行 node server.js'
+        : `无法连接到 ${targetHost}，请确认房主已启动服务且在同一局域网内`);
+      if (lanAction === 'create') serverNotRunningBoxEl.classList.remove('hidden');
+    } finally {
+      btnPlayEl.disabled = false;
+      updatePlayButtonLabel();
+    }
   });
 
   document.addEventListener('pointerlockchange', () => {
@@ -4278,18 +5069,25 @@ html, body {
       e.preventDefault();
       scoreboardEl.classList.remove('hidden');
       renderScoreboard();
-    } else if (e.code === 'Digit1') {
+    } else if (e.code === 'KeyC' && !e.repeat) {
+      me.crouchToggled = !me.crouchToggled;
+    } else if (e.code === 'Digit1' || e.code === 'Numpad1') {
       switchWeapon(me.primary);
-    } else if (e.code === 'Digit2') {
+    } else if (e.code === 'Digit2' || e.code === 'Numpad2') {
       switchWeapon('deagle');
-    } else if (e.code === 'Digit3') {
+    } else if (e.code === 'Digit3' || e.code === 'Numpad3') {
       switchWeapon('knife');
-    } else if (e.code === 'Digit4') {
+    } else if (e.code === 'Digit4' || e.code === 'Numpad4') {
       if (me.ammo.he.clip > 0) switchWeapon('he');
-    } else if (e.code === 'Digit5') {
+    } else if (e.code === 'Digit5' || e.code === 'Numpad5') {
       if (me.ammo.smoke.clip > 0) switchWeapon('smoke');
-    } else if (e.code === 'Digit6') {
+    } else if (e.code === 'Digit6' || e.code === 'Numpad6') {
       if (me.ammo.flash.clip > 0) switchWeapon('flash');
+    } else if (e.code === 'KeyQ' && !e.repeat) {
+      if (me.prevWeapon && me.prevWeapon !== me.weapon) {
+        const pw = MapData.WEAPONS[me.prevWeapon];
+        if (pw && (!pw.grenade || me.ammo[me.prevWeapon].clip > 0)) switchWeapon(me.prevWeapon);
+      }
     } else if (e.code === 'KeyR') {
       startReload();
     } else if (e.code === 'KeyB') {
@@ -4325,8 +5123,12 @@ html, body {
 
   function switchWeapon(id) {
     if (!MapData.WEAPONS[id] || me.weapon === id) return;
+    me.prevWeapon = me.weapon;
     me.weapon = id;
     me.reloading = false;
+    me.sprayCount = 0;
+    me.equipAmt = 1.0;
+    reloadBarWrapEl.classList.add('hidden');
     clearScope();
     updateHUD();
   }
@@ -4415,7 +5217,10 @@ html, body {
     clearScope();
     me.reloadStart = performance.now();
     me.reloadEnd = me.reloadStart + w.reloadTime * 1000;
+    reloadBarWrapEl.classList.remove('hidden');
+    reloadBarFillEl.style.width = '0%';
     sound.playReload();
+    updateHUD();
     showBanner('正在换弹...', w.reloadTime * 1000);
   }
 
@@ -4553,52 +5358,83 @@ html, body {
       a.clip--;
     }
 
-    me.nextFireAt = now + w.fireRate * 1000;
-    me.recoil = Math.min(1.0, me.recoil + (w.melee ? 0.9 : 0.45));
+    // Reset spray counter if player paused firing (> 380ms) for crisp tap/burst accuracy
+    if (now - me.lastShotAt > 380) me.sprayCount = 0;
+    const shotIdx = me.sprayCount;
+    me.sprayCount = Math.min(20, me.sprayCount + 1);
+    me.lastShotAt = now;
 
-    // Compute ray with movement/crouch/scope spread
+    me.nextFireAt = now + w.fireRate * 1000;
+    me.recoil = Math.min(1.0, me.recoil + (w.melee ? 0.9 : (w.id === 'awp' ? 1.0 : 0.48)));
+
+    // Authentic CS inaccuracy: pinpoint first-shot when still/counter-strafed, high penalty when moving or airborne!
     const speed = Math.hypot(me.vx, me.vz);
-    let spread = w.spread + (speed > 0.6 ? w.moveSpread : 0);
-    if (me.crouch) spread *= 0.6;
-    if (me.zoomStage > 0) spread *= (w.scopeStyle === 'sniper' ? 0.10 : 0.42);
+    let spread = shotIdx === 0 ? w.spread * 0.45 : w.spread * (1 + Math.min(shotIdx, 8) * 0.24);
+    if (!me.grounded) spread += w.moveSpread * 3.8;
+    else if (speed > 1.2) spread += w.moveSpread * Math.min(1.4, speed / 4.5);
+    if (me.crouch) spread *= 0.55;
+    if (me.zoomStage > 0) spread *= (w.scopeStyle === 'sniper' ? 0.08 : 0.38);
 
     const ox = me.x;
     const oy = me.y + me.eyeH;
     const oz = me.z;
 
-    const yawJ = me.yaw + (Math.random() - 0.5) * spread;
-    const pitchJ = me.pitch + (Math.random() - 0.5) * spread;
+    // Apply CS spray pattern offset + dynamic spread
+    const pat = SPRAY_PATTERNS[w.id];
+    const patEntry = pat ? pat[Math.min(shotIdx, pat.length - 1)] : null;
+    const yawJ = me.yaw + (Math.random() - 0.5) * spread + (patEntry ? patEntry[1] * 0.45 : 0);
+    const pitchJ = me.pitch + (Math.random() - 0.5) * spread + (patEntry ? patEntry[0] * 0.45 : 0);
     const dx = Math.sin(yawJ) * Math.cos(pitchJ);
     const dy = Math.sin(pitchJ);
     const dz = Math.cos(yawJ) * Math.cos(pitchJ);
 
-    // Apply camera recoil kick (tighter while aiming through optic)
-    const recoilScale = me.zoomStage > 0 ? 0.65 : 1.0;
-    me.pitch = M.clamp(me.pitch + w.recoilPitch * recoilScale, -1.42, 1.42);
-    me.yaw += (Math.random() - 0.5) * w.recoilYaw * recoilScale;
+    // Apply camera recoil kick following spray pattern (tighter while scoped or crouching)
+    const recoilScale = (me.zoomStage > 0 ? 0.62 : 1.0) * (me.crouch ? 0.78 : 1.0);
+    if (patEntry) {
+      me.pitch = M.clamp(me.pitch + patEntry[0] * recoilScale, -1.42, 1.42);
+      me.yaw += patEntry[1] * recoilScale;
+    } else {
+      me.pitch = M.clamp(me.pitch + w.recoilPitch * recoilScale, -1.42, 1.42);
+      me.yaw += (Math.random() - 0.5) * w.recoilYaw * recoilScale;
+    }
 
     // Sound & Muzzle Flash Light
     sound.playShot(w.id, 0);
     if (!w.melee) {
       renderer.muzzleLight.pos = [ox + dx * 0.8, oy + dy * 0.8, oz + dz * 0.8];
-      renderer.muzzleLight.intensity = w.id === 'm4a1' ? 2.2 : 4.6;
+      renderer.muzzleLight.intensity = w.id === 'm4a1' ? 2.4 : 5.4;
     }
 
-    // Client-side immediate visual tracer & sparks
+    // Client-side immediate visual tracer, shell casing, barrel smoke & material-aware impacts
     const hit = MapData.raycastMap(ox, oy, oz, dx, dy, dz, w.range);
     const ex = hit ? hit.x : ox + dx * w.range;
     const ey = hit ? hit.y : oy + dy * w.range;
     const ez = hit ? hit.z : oz + dz * w.range;
 
     if (!w.melee) {
-      // Offset tracer origin slightly from right barrel
       const rightX = -Math.cos(me.yaw);
       const rightZ = Math.sin(me.yaw);
-      spawnTracer(ox + rightX * 0.16 + dx * 0.6, oy - 0.10 + dy * 0.6, oz + rightZ * 0.16 + dz * 0.6, ex, ey, ez, [1.0, 0.90, 0.55]);
+      spawnTracer(ox + rightX * 0.16 + dx * 0.65, oy - 0.10 + dy * 0.65, oz + rightZ * 0.16 + dz * 0.65, ex, ey, ez, [1.0, 0.92, 0.58]);
       spawnShellCasing();
-      muzzleStarTimer = 0.045;
+      muzzleStarTimer = w.id === 'm4a1' ? 0.032 : 0.055;
+      // Subtle gun-smoke wisp from barrel on rapid fire
+      if (shotIdx >= 2) {
+        particles.push({
+          x: ox + rightX * 0.16 + dx * 0.9, y: oy - 0.09 + dy * 0.9, z: oz + rightZ * 0.16 + dz * 0.9,
+          vx: (Math.random() - 0.5) * 0.3, vy: 0.45, vz: (Math.random() - 0.5) * 0.3,
+          size: 0.14, life: 0.38, maxLife: 0.38, color: [0.75, 0.78, 0.82], dark: true,
+        });
+      }
       if (hit) {
-        spawnImpactParticles(hit.x + hit.nx * 0.03, hit.y + hit.ny * 0.03, hit.z + hit.nz * 0.03, [1.0, 0.84, 0.45], 7);
+        const isWood = hit.box && hit.box.mat === 'crate_wood';
+        const sparkCol = isWood ? [0.76, 0.56, 0.32] : [1.0, 0.86, 0.44];
+        spawnImpactParticles(hit.x + hit.nx * 0.03, hit.y + hit.ny * 0.03, hit.z + hit.nz * 0.03, sparkCol, isWood ? 6 : 9);
+        // Dust puff on impact
+        particles.push({
+          x: hit.x + hit.nx * 0.06, y: hit.y + hit.ny * 0.06, z: hit.z + hit.nz * 0.06,
+          vx: hit.nx * 0.5, vy: 0.35, vz: hit.nz * 0.5,
+          size: 0.28, life: 0.45, maxLife: 0.45, color: isWood ? [0.68, 0.54, 0.38] : [0.55, 0.58, 0.62], dark: true,
+        });
         addBulletDecal(hit.x, hit.y, hit.z, hit.nx, hit.ny, hit.nz);
       }
     }
@@ -4657,7 +5493,23 @@ html, body {
     const a = me.ammo[me.weapon];
     weaponNameEl.textContent = w.name;
     ammoClipEl.textContent = w.melee ? '∞' : a.clip;
-    ammoResEl.textContent = w.melee ? '' : a.res;
+    ammoResEl.textContent = (w.melee || w.grenade) ? '' : a.res;
+
+    // Reload key hint state
+    if (w.melee || w.grenade) {
+      reloadKeyHintEl.innerHTML = '<kbd>Q</kbd> 切回武器';
+      reloadKeyHintEl.className = 'reload-key-hint';
+    } else if (me.reloading) {
+      reloadKeyHintEl.innerHTML = '换弹中...';
+      reloadKeyHintEl.className = 'reload-key-hint reloading';
+    } else if (a.clip < w.magSize && a.res > 0) {
+      const low = a.clip <= Math.ceil(w.magSize * 0.3);
+      reloadKeyHintEl.innerHTML = low ? '<kbd>R</kbd> 弹药不足·换弹' : '<kbd>R</kbd> 手动换弹';
+      reloadKeyHintEl.className = low ? 'reload-key-hint low' : 'reload-key-hint';
+    } else {
+      reloadKeyHintEl.innerHTML = '<kbd>R</kbd> 手动换弹';
+      reloadKeyHintEl.className = 'reload-key-hint';
+    }
 
     document.querySelectorAll('.weapon-slots .slot').forEach((el) => {
       const slot = parseInt(el.dataset.slot, 10);
@@ -4803,25 +5655,37 @@ html, body {
   let lastNetSend = 0;
 
   function updateLocalPlayer(dt, now) {
-    // Reload completion
-    if (me.reloading && now >= me.reloadEnd) {
-      const w = MapData.WEAPONS[me.weapon];
-      const a = me.ammo[me.weapon];
-      const need = w.magSize - a.clip;
-      const take = Math.min(need, a.res);
-      a.clip += take;
-      a.res -= take;
-      me.reloading = false;
-      updateHUD();
+    // Reload progress & completion
+    if (me.reloading) {
+      const prog = M.clamp((now - me.reloadStart) / Math.max(1, me.reloadEnd - me.reloadStart), 0, 1);
+      reloadBarFillEl.style.width = `${Math.round(prog * 100)}%`;
+      if (now >= me.reloadEnd) {
+        const w = MapData.WEAPONS[me.weapon];
+        const a = me.ammo[me.weapon];
+        const need = w.magSize - a.clip;
+        const take = Math.min(need, a.res);
+        a.clip += take;
+        a.res -= take;
+        me.reloading = false;
+        reloadBarWrapEl.classList.add('hidden');
+        updateHUD();
+      }
     }
 
-    // Recoil, camera shake, flash blind & sway decay
-    me.recoil = Math.max(0, me.recoil - dt * 5.2);
+    // Recoil, equip animation, landing dip, camera shake, flash blind & sway decay
+    me.recoil = Math.max(0, me.recoil - dt * 5.4);
+    me.equipAmt = Math.max(0, me.equipAmt - dt * 4.5);
+    me.landDip = Math.max(0, me.landDip - dt * 5.5);
     cameraShake = Math.max(0, cameraShake - dt * 1.4);
     muzzleStarTimer = Math.max(0, muzzleStarTimer - dt);
     if (flashAlpha > 0) {
-      flashAlpha = Math.max(0, flashAlpha - dt * 0.42);
-      flashOverlayEl.style.opacity = Math.min(1, flashAlpha).toFixed(3);
+      // CS-style plateau at full white followed by smooth visual recovery
+      flashAlpha = Math.max(0, flashAlpha - dt * (flashAlpha > 1.0 ? 0.34 : 0.48));
+      const vis = Math.min(1, flashAlpha);
+      flashOverlayEl.style.opacity = vis.toFixed(3);
+      canvas.style.filter = vis > 0.05 ? `brightness(${(1 + vis * 1.6).toFixed(2)}) contrast(${(1 + vis * 0.4).toFixed(2)})` : '';
+    } else if (canvas.style.filter) {
+      canvas.style.filter = '';
     }
     me.swayX *= Math.pow(0.001, dt);
     me.swayY *= Math.pow(0.001, dt);
@@ -4849,9 +5713,16 @@ html, body {
       tryFire();
     }
 
-    // Crouch
-    const wantCrouch = !!(keys.KeyC || keys.ControlLeft || keys.ControlRight);
-    me.crouch = wantCrouch;
+    // Crouch (C toggle OR Ctrl hold) + live posture HUD indicator
+    const holdCtrl = !!(keys.ControlLeft || keys.ControlRight);
+    const wantCrouch = holdCtrl || me.crouchToggled;
+    if (wantCrouch !== me.crouch) {
+      me.crouch = wantCrouch;
+      postureBadgeEl.classList.toggle('crouching', me.crouch);
+      postureBadgeEl.innerHTML = me.crouch
+        ? '<kbd>C</kbd>/<kbd>Ctrl</kbd> 下蹲中'
+        : '<kbd>C</kbd>/<kbd>Ctrl</kbd> 站立';
+    }
     const targetEye = me.crouch ? 1.12 : 1.62;
     me.eyeH += (targetEye - me.eyeH) * Math.min(1, dt * 14);
 
@@ -4872,11 +5743,14 @@ html, body {
     const mLen = Math.hypot(mx, mz);
     if (mLen > 0.001) { mx /= mLen; mz /= mLen; }
 
-    let maxSpeed = 6.2;
-    if (me.crouch) maxSpeed = 3.1;
-    else if (keys.ShiftLeft || keys.ShiftRight) maxSpeed = 3.6;
-    else if (me.weapon === 'knife') maxSpeed = 7.2;
-    else if (me.zoomStage > 0) maxSpeed = w && w.scopeStyle === 'sniper' ? 3.2 : 4.4;
+    // Weapon-specific CS movement speeds + crisp counter-strafing ground friction
+    let maxSpeed = 5.75;
+    if (me.weapon === 'knife' || (w && w.grenade)) maxSpeed = 6.75;
+    else if (me.weapon === 'deagle') maxSpeed = 6.15;
+    else if (me.weapon === 'awp') maxSpeed = 5.05;
+    if (me.crouch) maxSpeed = 2.85;
+    else if (keys.ShiftLeft || keys.ShiftRight) maxSpeed = 3.25;
+    else if (me.zoomStage > 0) maxSpeed = w && w.scopeStyle === 'sniper' ? 2.95 : 4.1;
 
     // Smooth FOV & ADS interpolation
     const targetFov = (me.zoomStage > 0 && w && w.zoomLevels[me.zoomStage - 1])
@@ -4886,22 +5760,30 @@ html, body {
     const targetAds = (me.zoomStage > 0 && w && w.scopeStyle === 'ads') ? 1 : 0;
     me.adsAmt += (targetAds - me.adsAmt) * Math.min(1, dt * 16);
 
-    const accel = me.grounded ? 14 : 3.2;
+    // Crisp CS counter-strafing acceleration & stopping friction
+    const accel = me.grounded ? (mLen > 0.01 ? 15.5 : 18.0) : 2.6;
     me.vx += (mx * maxSpeed - me.vx) * Math.min(1, accel * dt);
     me.vz += (mz * maxSpeed - me.vz) * Math.min(1, accel * dt);
 
     // Jump
     if (pointerLocked && keys.Space && me.grounded) {
-      me.vy = 7.6;
+      me.vy = 7.55;
       me.grounded = false;
     }
 
-    // Gravity + AABB collision with Transport Ship
+    // Gravity + AABB collision with Transport Ship + landing dip & sound
+    const prevVy = me.vy;
     me.vy -= 21.5 * dt;
     const playerH = me.crouch ? 1.25 : 1.78;
     const vel = { x: me.vx, y: me.vy, z: me.vz };
     me.grounded = MapData.resolvePlayerMove(me, vel, 0.36, playerH, dt);
     me.vx = vel.x; me.vy = vel.y; me.vz = vel.z;
+
+    if (me.grounded && !me.wasGrounded && prevVy < -3.5) {
+      me.landDip = Math.min(1.0, Math.abs(prevVy) / 10.0);
+      sound.playFootstep();
+    }
+    me.wasGrounded = me.grounded;
 
     if (me.y < -1.5) {
       me.y = 0.05; me.vy = 0;
@@ -4959,10 +5841,17 @@ html, body {
       const p = particles[i];
       p.life -= dt;
       if (p.life <= 0) { particles.splice(i, 1); continue; }
-      p.vy += (p.dark ? 1.2 : -12) * dt;
+      p.vy += (p.dark ? 0.9 : -13.5) * dt;
       p.x += p.vx * dt;
       p.y += p.vy * dt;
       p.z += p.vz * dt;
+      // Brass shell casings bounce off ship deck!
+      if (p.shell && p.y < 0.02) {
+        p.y = 0.02;
+        p.vy = -p.vy * 0.45;
+        p.vx *= 0.65;
+        p.vz *= 0.65;
+      }
     }
   }
 
@@ -5000,7 +5889,7 @@ html, body {
     if (inGame) {
       const shakeX = cameraShake > 0 ? (Math.random() - 0.5) * cameraShake * 0.25 : 0;
       const shakeY = cameraShake > 0 ? (Math.random() - 0.5) * cameraShake * 0.25 : 0;
-      camPos = [me.x + shakeX, me.y + me.eyeH + shakeY, me.z];
+      camPos = [me.x + shakeX, me.y + me.eyeH - me.landDip * 0.14 + shakeY, me.z];
       camYaw = me.yaw + shakeX * 0.3;
       camPitch = me.pitch + shakeY * 0.3;
       fovDeg = me.currentFov;
@@ -5029,17 +5918,23 @@ html, body {
     const fxMat = M.mat4();
     if (tracers.length > 0 || particles.length > 0) {
       renderer.beginFXPass(false);
+      // High-speed traveling bullet tracer slug (streaks forward along trajectory!)
       for (const tr of tracers) {
-        const mx = (tr.ox + tr.ex) * 0.5;
-        const my = (tr.oy + tr.ey) * 0.5;
-        const mz = (tr.oz + tr.ez) * 0.5;
+        const prog = 1 - (tr.life / tr.maxLife);
         const dx = tr.ex - tr.ox, dy = tr.ey - tr.oy, dz = tr.ez - tr.oz;
-        const len = Math.hypot(dx, dy, dz);
+        const totalLen = Math.hypot(dx, dy, dz);
+        const segLen = Math.min(totalLen, Math.max(2.4, totalLen * 0.35));
+        const headT = Math.min(1, prog * 1.35 + 0.15);
+        const tailT = Math.max(0, headT - segLen / Math.max(0.1, totalLen));
+        const midT = (headT + tailT) * 0.5;
+        const mx = tr.ox + dx * midT;
+        const my = tr.oy + dy * midT;
+        const mz = tr.oz + dz * midT;
         const yaw = Math.atan2(dx, dz);
         const pitch = -Math.atan2(dy, Math.hypot(dx, dz) || 0.001);
-        M.fromTRS(fxMat, mx, my, mz, pitch, yaw, 0, 0.025, 0.025, len);
-        const alpha = (tr.life / tr.maxLife) * 0.85;
-        renderer.drawFXBox(fxMat, [tr.color[0], tr.color[1], tr.color[2], alpha]);
+        M.fromTRS(fxMat, mx, my, mz, pitch, yaw, 0, 0.022, 0.022, (headT - tailT) * totalLen);
+        const alpha = (tr.life / tr.maxLife) * 0.92;
+        renderer.drawFXBox(fxMat, [tr.color[0], tr.color[1], tr.color[2], alpha], 'box');
       }
       for (const p of particles) {
         if (p.dark) continue;
@@ -5082,33 +5977,35 @@ html, body {
       for (const p of particles) {
         if (!p.dark) continue;
         const ratio = p.life / p.maxLife;
-        const s = p.size * (1.4 - ratio * 0.5);
-        M.fromTRS(fxMat, p.x, p.y, p.z, timeSec, timeSec * 0.7, 0, s, s, s);
-        renderer.drawFXBox(fxMat, [p.color[0], p.color[1], p.color[2], ratio * 0.65]);
+        const s = p.size * (1.55 - ratio * 0.55);
+        M.fromTRS(fxMat, p.x, p.y, p.z, 0, 0, 0, s, s, s);
+        renderer.drawFXBox(fxMat, [p.color[0], p.color[1], p.color[2], ratio * 0.58], 'sphere');
       }
-      // Dense multi-puff 3D smoke cloud (genuinely blocks sightlines!)
+      // Volumetric Billowing 3D Sphere Smoke Cloud (sunlit top puffs + cool shaded core!)
       const PUFF_OFFSETS = [
-        [0, 1.35, 0, 3.8],
-        [-1.6, 1.15, 0.9, 3.1], [1.6, 1.2, -0.9, 3.1],
-        [0.9, 1.15, 1.6, 3.0], [-0.9, 1.2, -1.6, 3.0],
-        [-1.9, 1.0, -1.1, 2.7], [1.9, 1.0, 1.1, 2.7],
-        [0.4, 2.45, -0.3, 2.8], [-0.5, 2.35, 0.5, 2.7],
+        [ 0.0, 1.45,  0.0, 4.2, 0.84],
+        [-1.7, 1.25,  0.9, 3.5, 0.78], [ 1.7, 1.30, -0.9, 3.5, 0.82],
+        [ 0.9, 1.20,  1.7, 3.4, 0.76], [-0.9, 1.25, -1.7, 3.4, 0.80],
+        [-2.1, 1.05, -1.2, 3.0, 0.74], [ 2.1, 1.10,  1.2, 3.0, 0.80],
+        [ 0.5, 2.55, -0.4, 3.3, 0.90], [-0.6, 2.45,  0.6, 3.2, 0.88],
+        [ 1.3, 2.15,  1.1, 2.8, 0.86], [-1.3, 2.10, -1.1, 2.8, 0.84],
+        [ 0.0, 0.75,  0.0, 3.8, 0.70],
       ];
       for (const sm of worldSmokes) {
-        const grow = Math.min(1, (sm.age || 0) / 1150);
-        const fade = Math.min(1, (sm.rem || 0) / 2500);
-        const alpha = 0.76 * grow * fade;
+        const grow = Math.min(1, (sm.age || 0) / 1200);
+        const fade = Math.min(1, (sm.rem || 0) / 2600);
+        const alpha = 0.74 * grow * fade;
         if (alpha <= 0.01) continue;
         for (let k = 0; k < PUFF_OFFSETS.length; k++) {
           const po = PUFF_OFFSETS[k];
-          const swirl = timeSec * (0.28 + (k % 3) * 0.09) + k * 1.1;
-          const bx = sm.x + po[0] * grow + Math.sin(swirl) * 0.22;
-          const by = sm.y + po[1] * grow + Math.cos(swirl * 0.8) * 0.14;
-          const bz = sm.z + po[2] * grow + Math.cos(swirl) * 0.22;
-          const sz = po[3] * grow;
-          const shade = 0.76 + (k % 3) * 0.05;
-          M.fromTRS(fxMat, bx, by, bz, swirl * 0.3, swirl * 0.5, swirl * 0.2, sz, sz * 0.88, sz);
-          renderer.drawFXBox(fxMat, [shade, shade + 0.02, shade + 0.04, alpha]);
+          const swirl = timeSec * (0.35 + (k % 3) * 0.11) + k * 1.37;
+          const bx = sm.x + po[0] * grow + Math.sin(swirl) * 0.24;
+          const by = sm.y + po[1] * grow + Math.cos(swirl * 0.8) * 0.16;
+          const bz = sm.z + po[2] * grow + Math.cos(swirl) * 0.24;
+          const sz = po[3] * grow * (0.96 + Math.sin(swirl * 1.4) * 0.06);
+          const sh = po[4];
+          M.fromTRS(fxMat, bx, by, bz, 0, 0, 0, sz, sz * 0.86, sz);
+          renderer.drawFXBox(fxMat, [sh, sh + 0.02, sh + 0.04, alpha], 'sphere');
         }
       }
       renderer.endFXPass();
@@ -5131,6 +6028,8 @@ html, body {
         reloading: me.reloading,
         reloadProgress,
         adsAmt: me.adsAmt,
+        equipAmt: me.equipAmt,
+        landDip: me.landDip,
       });
     }
 

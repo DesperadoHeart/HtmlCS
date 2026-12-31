@@ -33,12 +33,32 @@
   const botValEl = document.getElementById('botCountVal');
   const btnPlayEl = document.getElementById('btnPlay');
 
+  const modeTabsEl = document.getElementById('modeTabs');
+  const lanPanelEl = document.getElementById('lanPanel');
+  const lanCreateViewEl = document.getElementById('lanCreateView');
+  const lanJoinViewEl = document.getElementById('lanJoinView');
+  const serverNotRunningBoxEl = document.getElementById('serverNotRunningBox');
+  const roomNameInputEl = document.getElementById('roomNameInput');
+  const joinHostInputEl = document.getElementById('joinHostInput');
+  const joinCodeInputEl = document.getElementById('joinCodeInput');
+  const roomListBoxEl = document.getElementById('roomListBox');
+  const hostInviteBoxEl = document.getElementById('hostInviteBox');
+  const roomRoleBadgeEl = document.getElementById('roomRoleBadge');
+  const roomCodeLabelEl = document.getElementById('roomCodeLabel');
+  const inviteUrlInputEl = document.getElementById('inviteUrlInput');
+  const lobbyErrorEl = document.getElementById('lobbyError');
+  const lobbyFooterEl = document.getElementById('lobbyFooter');
+
   const scoreCTEl = document.getElementById('scoreCT');
   const scoreTEl = document.getElementById('scoreT');
   const winGoalEl = document.getElementById('winGoal');
   const hpValEl = document.getElementById('hpValue');
   const hpBarEl = document.getElementById('hpBar');
   const myTeamBadgeEl = document.getElementById('myTeamBadge');
+  const postureBadgeEl = document.getElementById('postureBadge');
+  const reloadKeyHintEl = document.getElementById('reloadKeyHint');
+  const reloadBarWrapEl = document.getElementById('reloadBarWrap');
+  const reloadBarFillEl = document.getElementById('reloadBarFill');
   const weaponNameEl = document.getElementById('weaponName');
   const ammoClipEl = document.getElementById('ammoClip');
   const ammoResEl = document.getElementById('ammoReserve');
@@ -86,6 +106,14 @@
   let chatOpen = false;
   let selectedTeam = 'CT';
   let selectedPrimary = 'm4a1';
+  let selectedMode = 'solo';     // 'solo' | 'lan'
+  let lanAction = 'create';      // 'create' | 'join'
+  let selectedWinScore = 40;
+  let currentRoomCode = '';
+  let amHost = false;
+  let serverLanIPs = [];
+  let serverPort = 3000;
+  let lanServerOnline = false;
 
   const me = {
     id: null,
@@ -96,10 +124,12 @@
     yaw: 0, pitch: 0,
     eyeH: 1.62,
     crouch: false,
+    crouchToggled: false,
     grounded: true,
     hp: 100,
     alive: true,
     weapon: 'm4a1',
+    prevWeapon: 'deagle',
     primary: 'm4a1',
     zoomStage: 0,
     currentFov: 74,
@@ -119,10 +149,29 @@
     reloadStart: 0,
     nextFireAt: 0,
     recoil: 0,
+    sprayCount: 0,
+    lastShotAt: 0,
+    equipAmt: 0,
+    landDip: 0,
+    wasGrounded: true,
     bobPhase: 0,
     swayX: 0,
     swayY: 0,
     stepTimer: 0,
+  };
+
+  // Authentic CS-style recoil spray patterns (pitch climb, yaw horizontal sway per consecutive shot)
+  const SPRAY_PATTERNS = {
+    ak47: [
+      [0.010, 0.000], [0.018, 0.002], [0.025, -0.003], [0.028, 0.005], [0.026, -0.008],
+      [0.020, 0.012], [0.014, 0.016], [0.008, 0.018], [0.005, -0.016], [0.004, -0.020],
+      [0.003, -0.018], [0.003, 0.015], [0.003, 0.018], [0.002, -0.014],
+    ],
+    m4a1: [
+      [0.007, 0.000], [0.012, 0.001], [0.016, -0.002], [0.018, 0.003], [0.016, -0.005],
+      [0.012, 0.008], [0.008, 0.011], [0.005, 0.010], [0.004, -0.011], [0.003, -0.013],
+      [0.002, 0.010], [0.002, 0.012],
+    ],
   };
 
   // Remote players, grenades & smokes
@@ -155,37 +204,64 @@
   // Networking
   // =========================================================================
   const net = new window.NetClient({
-    onConnect: () => {
-      connDotEl.classList.add('online');
-      lanAddrEl.textContent = `已连接 · 联机地址: ${lanUrlDisplay}`;
+    onConnect: (mode, host) => {
+      if (mode === 'lan') {
+        lanServerOnline = true;
+        connDotEl.classList.add('online');
+        serverNotRunningBoxEl.classList.add('hidden');
+        lanAddrEl.textContent = `已连接局域网服务: ${host}`;
+      }
     },
     onDisconnect: () => {
-      connDotEl.classList.remove('online');
-      lanAddrEl.textContent = '连接断开，正在重连...';
+      if (selectedMode === 'lan') {
+        lanServerOnline = false;
+        connDotEl.classList.remove('online');
+        lanAddrEl.textContent = '局域网连接已断开';
+      }
     },
     onMessage: (msg) => {
       if (msg.type === 'welcome') {
         me.id = msg.id;
-        winGoalEl.textContent = msg.winScore || 40;
+        if (msg.winScore) winGoalEl.textContent = msg.winScore;
         if (typeof msg.botsPerTeam === 'number') {
           botSliderEl.value = msg.botsPerTeam;
           botValEl.textContent = msg.botsPerTeam;
         }
         if (msg.ips && msg.ips.length > 0) {
-          lanUrlDisplay = `http://${msg.ips[0]}:${msg.port}`;
+          serverLanIPs = msg.ips;
+          serverPort = msg.port || 3000;
+          lanUrlDisplay = `http://${msg.ips[0]}:${serverPort}`;
+          lanAddrEl.textContent = `局域网服务就绪 · 本机地址: ${lanUrlDisplay}`;
+          document.getElementById('sbLanInfo').textContent = lanUrlDisplay;
         }
-        lanAddrEl.textContent = `局域网联机地址: ${lanUrlDisplay}`;
-        document.getElementById('sbLanInfo').textContent = lanUrlDisplay;
+        if (msg.rooms) renderRoomList(msg.rooms);
+      } else if (msg.type === 'room_list') {
+        if (msg.ips && msg.ips.length > 0) { serverLanIPs = msg.ips; serverPort = msg.port || 3000; }
+        renderRoomList(msg.rooms || []);
+      } else if (msg.type === 'room_error') {
+        showLobbyError(msg.text || '加入房间失败');
+      } else if (msg.type === 'host_changed') {
+        amHost = (msg.hostId === me.id);
+        updateHostInviteUI();
       } else if (msg.type === 'joined') {
         joined = true;
+        hideLobbyError();
         me.team = msg.team;
         me.x = msg.x; me.y = msg.y; me.z = msg.z;
         me.vx = me.vy = me.vz = 0;
         me.yaw = msg.yaw; me.pitch = 0;
         me.hp = msg.hp; me.alive = true;
+        if (msg.winScore) winGoalEl.textContent = msg.winScore;
+        currentRoomCode = msg.roomCode || '';
+        amHost = !!msg.isHost;
+        updateHostInviteUI();
         resetAllAmmo();
         updateTeamBadge();
         updateHUD();
+        inGame = true;
+        lobbyEl.classList.add('hidden');
+        hudEl.classList.remove('hidden');
+        lockPointer();
       } else if (msg.type === 'respawn') {
         if (msg.id === me.id) {
           me.x = msg.x; me.y = msg.y; me.z = msg.z;
@@ -322,11 +398,180 @@
       }
     },
   });
-  net.connect();
+  // =========================================================================
+  // UI Wiring (Solo vs LAN Mode, Create Host, Join Room, Invite Link Copy)
+  // =========================================================================
+  function showLobbyError(txt) {
+    lobbyErrorEl.textContent = txt;
+    lobbyErrorEl.classList.remove('hidden');
+  }
+  function hideLobbyError() {
+    lobbyErrorEl.classList.add('hidden');
+  }
 
-  // =========================================================================
-  // UI Wiring (Lobby, Controls, Chat, Scoreboard)
-  // =========================================================================
+  function updateHostInviteUI() {
+    if (selectedMode === 'lan' && currentRoomCode) {
+      hostInviteBoxEl.classList.remove('hidden');
+      roomRoleBadgeEl.textContent = amHost ? '你是房主' : '已加入房间';
+      roomRoleBadgeEl.style.background = amHost ? '#e07a24' : '#2b6cb0';
+      roomCodeLabelEl.textContent = `房间号: ${currentRoomCode}`;
+      const base = serverLanIPs.length > 0 ? `http://${serverLanIPs[0]}:${serverPort}` : `http://${net.serverHost}`;
+      inviteUrlInputEl.value = `${base}/?room=${currentRoomCode}`;
+      document.getElementById('sbLanInfo').textContent = `房间 ${currentRoomCode} · ${inviteUrlInputEl.value}`;
+    } else {
+      hostInviteBoxEl.classList.add('hidden');
+    }
+  }
+
+  function renderRoomList(list) {
+    if (!list || list.length === 0) {
+      roomListBoxEl.innerHTML = '<div class="room-empty">当前服务器暂无活跃房间，可切换到「创建游戏」当房主</div>';
+      return;
+    }
+    roomListBoxEl.innerHTML = list.map((r) =>
+      `<div class="room-item">` +
+        `<div><b>${escapeHtml(r.name)}</b> <span style="color:#f6ad55">#${escapeHtml(r.code)}</span>` +
+        `<div style="font-size:11px;color:#8fa6bc">房主: ${escapeHtml(r.hostName)} · 真人 ${r.humans} · 比分 ${r.scoreCT}:${r.scoreT}</div></div>` +
+        `<button class="mini-btn accent-btn" data-join-code="${escapeHtml(r.code)}">加入</button>` +
+      `</div>`
+    ).join('');
+    roomListBoxEl.querySelectorAll('[data-join-code]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        joinCodeInputEl.value = btn.dataset.joinCode;
+        btnPlayEl.click();
+      });
+    });
+  }
+
+  function updatePlayButtonLabel() {
+    if (joined && inGame) {
+      btnPlayEl.textContent = '继续战斗';
+    } else if (selectedMode === 'solo') {
+      btnPlayEl.textContent = '开始单机实战';
+    } else if (lanAction === 'create') {
+      btnPlayEl.textContent = '创建房间并作为房主开战';
+    } else {
+      btnPlayEl.textContent = '加入局域网房间';
+    }
+  }
+
+  async function checkLocalLanServer(customHost) {
+    hideLobbyError();
+    const targetHost = customHost || ((location.protocol === 'http:' || location.protocol === 'https:') ? location.host : 'localhost:3000');
+    lanAddrEl.textContent = `正在检测局域网服务 (${targetHost})...`;
+    connDotEl.classList.remove('online');
+    const info = await net.probeServer(targetHost);
+    if (info && info.ok) {
+      lanServerOnline = true;
+      serverLanIPs = info.ips || [];
+      serverPort = info.port || 3000;
+      net.serverHost = targetHost;
+      connDotEl.classList.add('online');
+      serverNotRunningBoxEl.classList.add('hidden');
+      const lanStr = serverLanIPs.length > 0 ? `http://${serverLanIPs[0]}:${serverPort}` : `http://${targetHost}`;
+      lanAddrEl.textContent = `局域网服务运行中 · 邀请地址: ${lanStr}`;
+      renderRoomList(info.rooms || []);
+      return true;
+    } else {
+      lanServerOnline = false;
+      connDotEl.classList.remove('online');
+      lanAddrEl.textContent = `未检测到局域网服务 (${targetHost})`;
+      if (lanAction === 'create') serverNotRunningBoxEl.classList.remove('hidden');
+      renderRoomList([]);
+      return false;
+    }
+  }
+
+  function setMode(mode) {
+    selectedMode = mode;
+    hideLobbyError();
+    modeTabsEl.querySelectorAll('.mode-tab').forEach((b) => b.classList.toggle('active', b.dataset.mode === mode));
+    lanPanelEl.classList.toggle('hidden', mode !== 'lan');
+    lobbyFooterEl.textContent = mode === 'solo'
+      ? '单机模式零依赖离线即玩 · 切换上方「局域网联机」可创建房间邀请好友'
+      : '房主创建房间后可一键复制局域网地址发给同 Wi-Fi 好友直接加入';
+    updatePlayButtonLabel();
+    if (mode === 'lan') {
+      const parsed = net.parseHostInput(joinHostInputEl.value);
+      checkLocalLanServer(lanAction === 'join' && joinHostInputEl.value.trim() ? parsed.host : null);
+    }
+  }
+
+  function setLanAction(action) {
+    lanAction = action;
+    hideLobbyError();
+    document.querySelectorAll('#lanSubTabs .sub-tab').forEach((b) => b.classList.toggle('active', b.dataset.action === action));
+    lanCreateViewEl.classList.toggle('hidden', action !== 'create');
+    lanJoinViewEl.classList.toggle('hidden', action !== 'join');
+    if (action === 'join') serverNotRunningBoxEl.classList.add('hidden');
+    updatePlayButtonLabel();
+    if (selectedMode === 'lan') {
+      const parsed = net.parseHostInput(joinHostInputEl.value);
+      checkLocalLanServer(action === 'join' && joinHostInputEl.value.trim() ? parsed.host : null);
+    }
+  }
+
+  modeTabsEl.querySelectorAll('.mode-tab').forEach((btn) => {
+    btn.addEventListener('click', () => setMode(btn.dataset.mode));
+  });
+  document.querySelectorAll('#lanSubTabs .sub-tab').forEach((btn) => {
+    btn.addEventListener('click', () => setLanAction(btn.dataset.action));
+  });
+  document.querySelectorAll('#winScoreSelect .choice-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('#winScoreSelect .choice-btn').forEach((b) => b.classList.remove('active'));
+      btn.classList.add('active');
+      selectedWinScore = parseInt(btn.dataset.score, 10) || 40;
+    });
+  });
+
+  document.getElementById('btnCopyInvite').addEventListener('click', () => {
+    const val = inviteUrlInputEl.value;
+    if (!val) return;
+    navigator.clipboard && navigator.clipboard.writeText(val).catch(() => {});
+    const b = document.getElementById('btnCopyInvite');
+    b.textContent = '已复制 ✓';
+    setTimeout(() => { b.textContent = '复制地址'; }, 1600);
+  });
+
+  document.getElementById('btnCopyCmd').addEventListener('click', () => {
+    navigator.clipboard && navigator.clipboard.writeText('node server.js').catch(() => {});
+    const b = document.getElementById('btnCopyCmd');
+    b.textContent = '已复制 ✓';
+    setTimeout(() => { b.textContent = '复制命令'; }, 1600);
+  });
+
+  document.getElementById('btnRetryServer').addEventListener('click', () => checkLocalLanServer());
+
+  document.getElementById('btnRefreshRooms').addEventListener('click', () => {
+    const parsed = net.parseHostInput(joinHostInputEl.value);
+    if (parsed.roomCode) joinCodeInputEl.value = parsed.roomCode;
+    checkLocalLanServer(parsed.host);
+  });
+
+  joinHostInputEl.addEventListener('input', () => {
+    const parsed = net.parseHostInput(joinHostInputEl.value);
+    if (parsed.roomCode) joinCodeInputEl.value = parsed.roomCode;
+  });
+
+  // Start background preview with solo bots or parse URL invite params (?room=XXXX / ?action=host)
+  const urlParams = new URLSearchParams(location.search);
+  const urlRoom = urlParams.get('room');
+  const urlAction = urlParams.get('action');
+  if (location.protocol === 'http:' || location.protocol === 'https:') {
+    joinHostInputEl.value = location.host;
+  }
+  if (urlRoom) {
+    joinCodeInputEl.value = urlRoom;
+    setMode('lan');
+    setLanAction('join');
+  } else if (urlAction === 'host') {
+    setMode('lan');
+    setLanAction('create');
+  } else {
+    // Default ready in Solo mode with live background orbital view
+    net.startSolo();
+  }
   document.querySelectorAll('#teamSelect .choice-btn').forEach((btn) => {
     btn.addEventListener('click', () => {
       document.querySelectorAll('#teamSelect .choice-btn').forEach((b) => b.classList.remove('active'));
@@ -357,27 +602,76 @@
     } catch (e) {}
   }
 
-  btnPlayEl.addEventListener('click', () => {
+  btnPlayEl.addEventListener('click', async () => {
     sound.init();
+    hideLobbyError();
     me.name = playerNameEl.value.trim() || '特种兵01';
     me.primary = selectedPrimary;
     me.weapon = selectedPrimary;
 
-    if (!joined) {
+    // If already in an active match and just resuming from pause/B menu
+    if (joined && inGame && ((selectedMode === 'solo' && net.mode === 'solo') || (selectedMode === 'lan' && net.mode === 'lan' && currentRoomCode))) {
+      if (me.team !== selectedTeam) net.send({ type: 'switch_team' });
+      lobbyEl.classList.add('hidden');
+      hudEl.classList.remove('hidden');
+      updateHUD();
+      lockPointer();
+      return;
+    }
+
+    if (selectedMode === 'solo') {
+      currentRoomCode = '';
+      amHost = false;
+      updateHostInviteUI();
+      if (net.mode !== 'solo' || !net.local) net.startSolo();
       net.send({
         type: 'join',
         name: me.name,
         team: selectedTeam,
         botsPerTeam: parseInt(botSliderEl.value, 10),
       });
-    } else if (me.team !== selectedTeam) {
-      net.send({ type: 'switch_team' });
+      return;
     }
-    inGame = true;
-    lobbyEl.classList.add('hidden');
-    hudEl.classList.remove('hidden');
-    updateHUD();
-    lockPointer();
+
+    // LAN Mode: Create Room (Host) or Join Room
+    let targetHost = (location.protocol === 'http:' || location.protocol === 'https:') ? location.host : 'localhost:3000';
+    let roomCode = '';
+    if (lanAction === 'join') {
+      const parsed = net.parseHostInput(joinHostInputEl.value);
+      targetHost = parsed.host || targetHost;
+      roomCode = joinCodeInputEl.value.trim() || parsed.roomCode || '';
+    }
+
+    btnPlayEl.disabled = true;
+    btnPlayEl.textContent = lanAction === 'create' ? '正在创建局域网房间...' : '正在连接房主...';
+    try {
+      await net.connectLAN(targetHost);
+      if (lanAction === 'create') {
+        net.send({
+          type: 'create_room',
+          name: me.name,
+          team: selectedTeam,
+          roomName: roomNameInputEl.value.trim() || `${me.name} 的运输船`,
+          botsPerTeam: parseInt(botSliderEl.value, 10),
+          winScore: selectedWinScore,
+        });
+      } else {
+        net.send({
+          type: 'join_room',
+          name: me.name,
+          team: selectedTeam,
+          roomCode,
+        });
+      }
+    } catch (err) {
+      showLobbyError(lanAction === 'create'
+        ? '未检测到本地局域网服务，请先双击「启动局域网CS.command / .bat」或运行 node server.js'
+        : `无法连接到 ${targetHost}，请确认房主已启动服务且在同一局域网内`);
+      if (lanAction === 'create') serverNotRunningBoxEl.classList.remove('hidden');
+    } finally {
+      btnPlayEl.disabled = false;
+      updatePlayButtonLabel();
+    }
   });
 
   document.addEventListener('pointerlockchange', () => {
@@ -459,18 +753,25 @@
       e.preventDefault();
       scoreboardEl.classList.remove('hidden');
       renderScoreboard();
-    } else if (e.code === 'Digit1') {
+    } else if (e.code === 'KeyC' && !e.repeat) {
+      me.crouchToggled = !me.crouchToggled;
+    } else if (e.code === 'Digit1' || e.code === 'Numpad1') {
       switchWeapon(me.primary);
-    } else if (e.code === 'Digit2') {
+    } else if (e.code === 'Digit2' || e.code === 'Numpad2') {
       switchWeapon('deagle');
-    } else if (e.code === 'Digit3') {
+    } else if (e.code === 'Digit3' || e.code === 'Numpad3') {
       switchWeapon('knife');
-    } else if (e.code === 'Digit4') {
+    } else if (e.code === 'Digit4' || e.code === 'Numpad4') {
       if (me.ammo.he.clip > 0) switchWeapon('he');
-    } else if (e.code === 'Digit5') {
+    } else if (e.code === 'Digit5' || e.code === 'Numpad5') {
       if (me.ammo.smoke.clip > 0) switchWeapon('smoke');
-    } else if (e.code === 'Digit6') {
+    } else if (e.code === 'Digit6' || e.code === 'Numpad6') {
       if (me.ammo.flash.clip > 0) switchWeapon('flash');
+    } else if (e.code === 'KeyQ' && !e.repeat) {
+      if (me.prevWeapon && me.prevWeapon !== me.weapon) {
+        const pw = MapData.WEAPONS[me.prevWeapon];
+        if (pw && (!pw.grenade || me.ammo[me.prevWeapon].clip > 0)) switchWeapon(me.prevWeapon);
+      }
     } else if (e.code === 'KeyR') {
       startReload();
     } else if (e.code === 'KeyB') {
@@ -506,8 +807,12 @@
 
   function switchWeapon(id) {
     if (!MapData.WEAPONS[id] || me.weapon === id) return;
+    me.prevWeapon = me.weapon;
     me.weapon = id;
     me.reloading = false;
+    me.sprayCount = 0;
+    me.equipAmt = 1.0;
+    reloadBarWrapEl.classList.add('hidden');
     clearScope();
     updateHUD();
   }
@@ -596,7 +901,10 @@
     clearScope();
     me.reloadStart = performance.now();
     me.reloadEnd = me.reloadStart + w.reloadTime * 1000;
+    reloadBarWrapEl.classList.remove('hidden');
+    reloadBarFillEl.style.width = '0%';
     sound.playReload();
+    updateHUD();
     showBanner('正在换弹...', w.reloadTime * 1000);
   }
 
@@ -734,52 +1042,83 @@
       a.clip--;
     }
 
-    me.nextFireAt = now + w.fireRate * 1000;
-    me.recoil = Math.min(1.0, me.recoil + (w.melee ? 0.9 : 0.45));
+    // Reset spray counter if player paused firing (> 380ms) for crisp tap/burst accuracy
+    if (now - me.lastShotAt > 380) me.sprayCount = 0;
+    const shotIdx = me.sprayCount;
+    me.sprayCount = Math.min(20, me.sprayCount + 1);
+    me.lastShotAt = now;
 
-    // Compute ray with movement/crouch/scope spread
+    me.nextFireAt = now + w.fireRate * 1000;
+    me.recoil = Math.min(1.0, me.recoil + (w.melee ? 0.9 : (w.id === 'awp' ? 1.0 : 0.48)));
+
+    // Authentic CS inaccuracy: pinpoint first-shot when still/counter-strafed, high penalty when moving or airborne!
     const speed = Math.hypot(me.vx, me.vz);
-    let spread = w.spread + (speed > 0.6 ? w.moveSpread : 0);
-    if (me.crouch) spread *= 0.6;
-    if (me.zoomStage > 0) spread *= (w.scopeStyle === 'sniper' ? 0.10 : 0.42);
+    let spread = shotIdx === 0 ? w.spread * 0.45 : w.spread * (1 + Math.min(shotIdx, 8) * 0.24);
+    if (!me.grounded) spread += w.moveSpread * 3.8;
+    else if (speed > 1.2) spread += w.moveSpread * Math.min(1.4, speed / 4.5);
+    if (me.crouch) spread *= 0.55;
+    if (me.zoomStage > 0) spread *= (w.scopeStyle === 'sniper' ? 0.08 : 0.38);
 
     const ox = me.x;
     const oy = me.y + me.eyeH;
     const oz = me.z;
 
-    const yawJ = me.yaw + (Math.random() - 0.5) * spread;
-    const pitchJ = me.pitch + (Math.random() - 0.5) * spread;
+    // Apply CS spray pattern offset + dynamic spread
+    const pat = SPRAY_PATTERNS[w.id];
+    const patEntry = pat ? pat[Math.min(shotIdx, pat.length - 1)] : null;
+    const yawJ = me.yaw + (Math.random() - 0.5) * spread + (patEntry ? patEntry[1] * 0.45 : 0);
+    const pitchJ = me.pitch + (Math.random() - 0.5) * spread + (patEntry ? patEntry[0] * 0.45 : 0);
     const dx = Math.sin(yawJ) * Math.cos(pitchJ);
     const dy = Math.sin(pitchJ);
     const dz = Math.cos(yawJ) * Math.cos(pitchJ);
 
-    // Apply camera recoil kick (tighter while aiming through optic)
-    const recoilScale = me.zoomStage > 0 ? 0.65 : 1.0;
-    me.pitch = M.clamp(me.pitch + w.recoilPitch * recoilScale, -1.42, 1.42);
-    me.yaw += (Math.random() - 0.5) * w.recoilYaw * recoilScale;
+    // Apply camera recoil kick following spray pattern (tighter while scoped or crouching)
+    const recoilScale = (me.zoomStage > 0 ? 0.62 : 1.0) * (me.crouch ? 0.78 : 1.0);
+    if (patEntry) {
+      me.pitch = M.clamp(me.pitch + patEntry[0] * recoilScale, -1.42, 1.42);
+      me.yaw += patEntry[1] * recoilScale;
+    } else {
+      me.pitch = M.clamp(me.pitch + w.recoilPitch * recoilScale, -1.42, 1.42);
+      me.yaw += (Math.random() - 0.5) * w.recoilYaw * recoilScale;
+    }
 
     // Sound & Muzzle Flash Light
     sound.playShot(w.id, 0);
     if (!w.melee) {
       renderer.muzzleLight.pos = [ox + dx * 0.8, oy + dy * 0.8, oz + dz * 0.8];
-      renderer.muzzleLight.intensity = w.id === 'm4a1' ? 2.2 : 4.6;
+      renderer.muzzleLight.intensity = w.id === 'm4a1' ? 2.4 : 5.4;
     }
 
-    // Client-side immediate visual tracer & sparks
+    // Client-side immediate visual tracer, shell casing, barrel smoke & material-aware impacts
     const hit = MapData.raycastMap(ox, oy, oz, dx, dy, dz, w.range);
     const ex = hit ? hit.x : ox + dx * w.range;
     const ey = hit ? hit.y : oy + dy * w.range;
     const ez = hit ? hit.z : oz + dz * w.range;
 
     if (!w.melee) {
-      // Offset tracer origin slightly from right barrel
       const rightX = -Math.cos(me.yaw);
       const rightZ = Math.sin(me.yaw);
-      spawnTracer(ox + rightX * 0.16 + dx * 0.6, oy - 0.10 + dy * 0.6, oz + rightZ * 0.16 + dz * 0.6, ex, ey, ez, [1.0, 0.90, 0.55]);
+      spawnTracer(ox + rightX * 0.16 + dx * 0.65, oy - 0.10 + dy * 0.65, oz + rightZ * 0.16 + dz * 0.65, ex, ey, ez, [1.0, 0.92, 0.58]);
       spawnShellCasing();
-      muzzleStarTimer = 0.045;
+      muzzleStarTimer = w.id === 'm4a1' ? 0.032 : 0.055;
+      // Subtle gun-smoke wisp from barrel on rapid fire
+      if (shotIdx >= 2) {
+        particles.push({
+          x: ox + rightX * 0.16 + dx * 0.9, y: oy - 0.09 + dy * 0.9, z: oz + rightZ * 0.16 + dz * 0.9,
+          vx: (Math.random() - 0.5) * 0.3, vy: 0.45, vz: (Math.random() - 0.5) * 0.3,
+          size: 0.14, life: 0.38, maxLife: 0.38, color: [0.75, 0.78, 0.82], dark: true,
+        });
+      }
       if (hit) {
-        spawnImpactParticles(hit.x + hit.nx * 0.03, hit.y + hit.ny * 0.03, hit.z + hit.nz * 0.03, [1.0, 0.84, 0.45], 7);
+        const isWood = hit.box && hit.box.mat === 'crate_wood';
+        const sparkCol = isWood ? [0.76, 0.56, 0.32] : [1.0, 0.86, 0.44];
+        spawnImpactParticles(hit.x + hit.nx * 0.03, hit.y + hit.ny * 0.03, hit.z + hit.nz * 0.03, sparkCol, isWood ? 6 : 9);
+        // Dust puff on impact
+        particles.push({
+          x: hit.x + hit.nx * 0.06, y: hit.y + hit.ny * 0.06, z: hit.z + hit.nz * 0.06,
+          vx: hit.nx * 0.5, vy: 0.35, vz: hit.nz * 0.5,
+          size: 0.28, life: 0.45, maxLife: 0.45, color: isWood ? [0.68, 0.54, 0.38] : [0.55, 0.58, 0.62], dark: true,
+        });
         addBulletDecal(hit.x, hit.y, hit.z, hit.nx, hit.ny, hit.nz);
       }
     }
@@ -838,7 +1177,23 @@
     const a = me.ammo[me.weapon];
     weaponNameEl.textContent = w.name;
     ammoClipEl.textContent = w.melee ? '∞' : a.clip;
-    ammoResEl.textContent = w.melee ? '' : a.res;
+    ammoResEl.textContent = (w.melee || w.grenade) ? '' : a.res;
+
+    // Reload key hint state
+    if (w.melee || w.grenade) {
+      reloadKeyHintEl.innerHTML = '<kbd>Q</kbd> 切回武器';
+      reloadKeyHintEl.className = 'reload-key-hint';
+    } else if (me.reloading) {
+      reloadKeyHintEl.innerHTML = '换弹中...';
+      reloadKeyHintEl.className = 'reload-key-hint reloading';
+    } else if (a.clip < w.magSize && a.res > 0) {
+      const low = a.clip <= Math.ceil(w.magSize * 0.3);
+      reloadKeyHintEl.innerHTML = low ? '<kbd>R</kbd> 弹药不足·换弹' : '<kbd>R</kbd> 手动换弹';
+      reloadKeyHintEl.className = low ? 'reload-key-hint low' : 'reload-key-hint';
+    } else {
+      reloadKeyHintEl.innerHTML = '<kbd>R</kbd> 手动换弹';
+      reloadKeyHintEl.className = 'reload-key-hint';
+    }
 
     document.querySelectorAll('.weapon-slots .slot').forEach((el) => {
       const slot = parseInt(el.dataset.slot, 10);
@@ -984,25 +1339,37 @@
   let lastNetSend = 0;
 
   function updateLocalPlayer(dt, now) {
-    // Reload completion
-    if (me.reloading && now >= me.reloadEnd) {
-      const w = MapData.WEAPONS[me.weapon];
-      const a = me.ammo[me.weapon];
-      const need = w.magSize - a.clip;
-      const take = Math.min(need, a.res);
-      a.clip += take;
-      a.res -= take;
-      me.reloading = false;
-      updateHUD();
+    // Reload progress & completion
+    if (me.reloading) {
+      const prog = M.clamp((now - me.reloadStart) / Math.max(1, me.reloadEnd - me.reloadStart), 0, 1);
+      reloadBarFillEl.style.width = `${Math.round(prog * 100)}%`;
+      if (now >= me.reloadEnd) {
+        const w = MapData.WEAPONS[me.weapon];
+        const a = me.ammo[me.weapon];
+        const need = w.magSize - a.clip;
+        const take = Math.min(need, a.res);
+        a.clip += take;
+        a.res -= take;
+        me.reloading = false;
+        reloadBarWrapEl.classList.add('hidden');
+        updateHUD();
+      }
     }
 
-    // Recoil, camera shake, flash blind & sway decay
-    me.recoil = Math.max(0, me.recoil - dt * 5.2);
+    // Recoil, equip animation, landing dip, camera shake, flash blind & sway decay
+    me.recoil = Math.max(0, me.recoil - dt * 5.4);
+    me.equipAmt = Math.max(0, me.equipAmt - dt * 4.5);
+    me.landDip = Math.max(0, me.landDip - dt * 5.5);
     cameraShake = Math.max(0, cameraShake - dt * 1.4);
     muzzleStarTimer = Math.max(0, muzzleStarTimer - dt);
     if (flashAlpha > 0) {
-      flashAlpha = Math.max(0, flashAlpha - dt * 0.42);
-      flashOverlayEl.style.opacity = Math.min(1, flashAlpha).toFixed(3);
+      // CS-style plateau at full white followed by smooth visual recovery
+      flashAlpha = Math.max(0, flashAlpha - dt * (flashAlpha > 1.0 ? 0.34 : 0.48));
+      const vis = Math.min(1, flashAlpha);
+      flashOverlayEl.style.opacity = vis.toFixed(3);
+      canvas.style.filter = vis > 0.05 ? `brightness(${(1 + vis * 1.6).toFixed(2)}) contrast(${(1 + vis * 0.4).toFixed(2)})` : '';
+    } else if (canvas.style.filter) {
+      canvas.style.filter = '';
     }
     me.swayX *= Math.pow(0.001, dt);
     me.swayY *= Math.pow(0.001, dt);
@@ -1030,9 +1397,16 @@
       tryFire();
     }
 
-    // Crouch
-    const wantCrouch = !!(keys.KeyC || keys.ControlLeft || keys.ControlRight);
-    me.crouch = wantCrouch;
+    // Crouch (C toggle OR Ctrl hold) + live posture HUD indicator
+    const holdCtrl = !!(keys.ControlLeft || keys.ControlRight);
+    const wantCrouch = holdCtrl || me.crouchToggled;
+    if (wantCrouch !== me.crouch) {
+      me.crouch = wantCrouch;
+      postureBadgeEl.classList.toggle('crouching', me.crouch);
+      postureBadgeEl.innerHTML = me.crouch
+        ? '<kbd>C</kbd>/<kbd>Ctrl</kbd> 下蹲中'
+        : '<kbd>C</kbd>/<kbd>Ctrl</kbd> 站立';
+    }
     const targetEye = me.crouch ? 1.12 : 1.62;
     me.eyeH += (targetEye - me.eyeH) * Math.min(1, dt * 14);
 
@@ -1053,11 +1427,14 @@
     const mLen = Math.hypot(mx, mz);
     if (mLen > 0.001) { mx /= mLen; mz /= mLen; }
 
-    let maxSpeed = 6.2;
-    if (me.crouch) maxSpeed = 3.1;
-    else if (keys.ShiftLeft || keys.ShiftRight) maxSpeed = 3.6;
-    else if (me.weapon === 'knife') maxSpeed = 7.2;
-    else if (me.zoomStage > 0) maxSpeed = w && w.scopeStyle === 'sniper' ? 3.2 : 4.4;
+    // Weapon-specific CS movement speeds + crisp counter-strafing ground friction
+    let maxSpeed = 5.75;
+    if (me.weapon === 'knife' || (w && w.grenade)) maxSpeed = 6.75;
+    else if (me.weapon === 'deagle') maxSpeed = 6.15;
+    else if (me.weapon === 'awp') maxSpeed = 5.05;
+    if (me.crouch) maxSpeed = 2.85;
+    else if (keys.ShiftLeft || keys.ShiftRight) maxSpeed = 3.25;
+    else if (me.zoomStage > 0) maxSpeed = w && w.scopeStyle === 'sniper' ? 2.95 : 4.1;
 
     // Smooth FOV & ADS interpolation
     const targetFov = (me.zoomStage > 0 && w && w.zoomLevels[me.zoomStage - 1])
@@ -1067,22 +1444,30 @@
     const targetAds = (me.zoomStage > 0 && w && w.scopeStyle === 'ads') ? 1 : 0;
     me.adsAmt += (targetAds - me.adsAmt) * Math.min(1, dt * 16);
 
-    const accel = me.grounded ? 14 : 3.2;
+    // Crisp CS counter-strafing acceleration & stopping friction
+    const accel = me.grounded ? (mLen > 0.01 ? 15.5 : 18.0) : 2.6;
     me.vx += (mx * maxSpeed - me.vx) * Math.min(1, accel * dt);
     me.vz += (mz * maxSpeed - me.vz) * Math.min(1, accel * dt);
 
     // Jump
     if (pointerLocked && keys.Space && me.grounded) {
-      me.vy = 7.6;
+      me.vy = 7.55;
       me.grounded = false;
     }
 
-    // Gravity + AABB collision with Transport Ship
+    // Gravity + AABB collision with Transport Ship + landing dip & sound
+    const prevVy = me.vy;
     me.vy -= 21.5 * dt;
     const playerH = me.crouch ? 1.25 : 1.78;
     const vel = { x: me.vx, y: me.vy, z: me.vz };
     me.grounded = MapData.resolvePlayerMove(me, vel, 0.36, playerH, dt);
     me.vx = vel.x; me.vy = vel.y; me.vz = vel.z;
+
+    if (me.grounded && !me.wasGrounded && prevVy < -3.5) {
+      me.landDip = Math.min(1.0, Math.abs(prevVy) / 10.0);
+      sound.playFootstep();
+    }
+    me.wasGrounded = me.grounded;
 
     if (me.y < -1.5) {
       me.y = 0.05; me.vy = 0;
@@ -1140,10 +1525,17 @@
       const p = particles[i];
       p.life -= dt;
       if (p.life <= 0) { particles.splice(i, 1); continue; }
-      p.vy += (p.dark ? 1.2 : -12) * dt;
+      p.vy += (p.dark ? 0.9 : -13.5) * dt;
       p.x += p.vx * dt;
       p.y += p.vy * dt;
       p.z += p.vz * dt;
+      // Brass shell casings bounce off ship deck!
+      if (p.shell && p.y < 0.02) {
+        p.y = 0.02;
+        p.vy = -p.vy * 0.45;
+        p.vx *= 0.65;
+        p.vz *= 0.65;
+      }
     }
   }
 
@@ -1181,7 +1573,7 @@
     if (inGame) {
       const shakeX = cameraShake > 0 ? (Math.random() - 0.5) * cameraShake * 0.25 : 0;
       const shakeY = cameraShake > 0 ? (Math.random() - 0.5) * cameraShake * 0.25 : 0;
-      camPos = [me.x + shakeX, me.y + me.eyeH + shakeY, me.z];
+      camPos = [me.x + shakeX, me.y + me.eyeH - me.landDip * 0.14 + shakeY, me.z];
       camYaw = me.yaw + shakeX * 0.3;
       camPitch = me.pitch + shakeY * 0.3;
       fovDeg = me.currentFov;
@@ -1210,17 +1602,23 @@
     const fxMat = M.mat4();
     if (tracers.length > 0 || particles.length > 0) {
       renderer.beginFXPass(false);
+      // High-speed traveling bullet tracer slug (streaks forward along trajectory!)
       for (const tr of tracers) {
-        const mx = (tr.ox + tr.ex) * 0.5;
-        const my = (tr.oy + tr.ey) * 0.5;
-        const mz = (tr.oz + tr.ez) * 0.5;
+        const prog = 1 - (tr.life / tr.maxLife);
         const dx = tr.ex - tr.ox, dy = tr.ey - tr.oy, dz = tr.ez - tr.oz;
-        const len = Math.hypot(dx, dy, dz);
+        const totalLen = Math.hypot(dx, dy, dz);
+        const segLen = Math.min(totalLen, Math.max(2.4, totalLen * 0.35));
+        const headT = Math.min(1, prog * 1.35 + 0.15);
+        const tailT = Math.max(0, headT - segLen / Math.max(0.1, totalLen));
+        const midT = (headT + tailT) * 0.5;
+        const mx = tr.ox + dx * midT;
+        const my = tr.oy + dy * midT;
+        const mz = tr.oz + dz * midT;
         const yaw = Math.atan2(dx, dz);
         const pitch = -Math.atan2(dy, Math.hypot(dx, dz) || 0.001);
-        M.fromTRS(fxMat, mx, my, mz, pitch, yaw, 0, 0.025, 0.025, len);
-        const alpha = (tr.life / tr.maxLife) * 0.85;
-        renderer.drawFXBox(fxMat, [tr.color[0], tr.color[1], tr.color[2], alpha]);
+        M.fromTRS(fxMat, mx, my, mz, pitch, yaw, 0, 0.022, 0.022, (headT - tailT) * totalLen);
+        const alpha = (tr.life / tr.maxLife) * 0.92;
+        renderer.drawFXBox(fxMat, [tr.color[0], tr.color[1], tr.color[2], alpha], 'box');
       }
       for (const p of particles) {
         if (p.dark) continue;
@@ -1263,33 +1661,35 @@
       for (const p of particles) {
         if (!p.dark) continue;
         const ratio = p.life / p.maxLife;
-        const s = p.size * (1.4 - ratio * 0.5);
-        M.fromTRS(fxMat, p.x, p.y, p.z, timeSec, timeSec * 0.7, 0, s, s, s);
-        renderer.drawFXBox(fxMat, [p.color[0], p.color[1], p.color[2], ratio * 0.65]);
+        const s = p.size * (1.55 - ratio * 0.55);
+        M.fromTRS(fxMat, p.x, p.y, p.z, 0, 0, 0, s, s, s);
+        renderer.drawFXBox(fxMat, [p.color[0], p.color[1], p.color[2], ratio * 0.58], 'sphere');
       }
-      // Dense multi-puff 3D smoke cloud (genuinely blocks sightlines!)
+      // Volumetric Billowing 3D Sphere Smoke Cloud (sunlit top puffs + cool shaded core!)
       const PUFF_OFFSETS = [
-        [0, 1.35, 0, 3.8],
-        [-1.6, 1.15, 0.9, 3.1], [1.6, 1.2, -0.9, 3.1],
-        [0.9, 1.15, 1.6, 3.0], [-0.9, 1.2, -1.6, 3.0],
-        [-1.9, 1.0, -1.1, 2.7], [1.9, 1.0, 1.1, 2.7],
-        [0.4, 2.45, -0.3, 2.8], [-0.5, 2.35, 0.5, 2.7],
+        [ 0.0, 1.45,  0.0, 4.2, 0.84],
+        [-1.7, 1.25,  0.9, 3.5, 0.78], [ 1.7, 1.30, -0.9, 3.5, 0.82],
+        [ 0.9, 1.20,  1.7, 3.4, 0.76], [-0.9, 1.25, -1.7, 3.4, 0.80],
+        [-2.1, 1.05, -1.2, 3.0, 0.74], [ 2.1, 1.10,  1.2, 3.0, 0.80],
+        [ 0.5, 2.55, -0.4, 3.3, 0.90], [-0.6, 2.45,  0.6, 3.2, 0.88],
+        [ 1.3, 2.15,  1.1, 2.8, 0.86], [-1.3, 2.10, -1.1, 2.8, 0.84],
+        [ 0.0, 0.75,  0.0, 3.8, 0.70],
       ];
       for (const sm of worldSmokes) {
-        const grow = Math.min(1, (sm.age || 0) / 1150);
-        const fade = Math.min(1, (sm.rem || 0) / 2500);
-        const alpha = 0.76 * grow * fade;
+        const grow = Math.min(1, (sm.age || 0) / 1200);
+        const fade = Math.min(1, (sm.rem || 0) / 2600);
+        const alpha = 0.74 * grow * fade;
         if (alpha <= 0.01) continue;
         for (let k = 0; k < PUFF_OFFSETS.length; k++) {
           const po = PUFF_OFFSETS[k];
-          const swirl = timeSec * (0.28 + (k % 3) * 0.09) + k * 1.1;
-          const bx = sm.x + po[0] * grow + Math.sin(swirl) * 0.22;
-          const by = sm.y + po[1] * grow + Math.cos(swirl * 0.8) * 0.14;
-          const bz = sm.z + po[2] * grow + Math.cos(swirl) * 0.22;
-          const sz = po[3] * grow;
-          const shade = 0.76 + (k % 3) * 0.05;
-          M.fromTRS(fxMat, bx, by, bz, swirl * 0.3, swirl * 0.5, swirl * 0.2, sz, sz * 0.88, sz);
-          renderer.drawFXBox(fxMat, [shade, shade + 0.02, shade + 0.04, alpha]);
+          const swirl = timeSec * (0.35 + (k % 3) * 0.11) + k * 1.37;
+          const bx = sm.x + po[0] * grow + Math.sin(swirl) * 0.24;
+          const by = sm.y + po[1] * grow + Math.cos(swirl * 0.8) * 0.16;
+          const bz = sm.z + po[2] * grow + Math.cos(swirl) * 0.24;
+          const sz = po[3] * grow * (0.96 + Math.sin(swirl * 1.4) * 0.06);
+          const sh = po[4];
+          M.fromTRS(fxMat, bx, by, bz, 0, 0, 0, sz, sz * 0.86, sz);
+          renderer.drawFXBox(fxMat, [sh, sh + 0.02, sh + 0.04, alpha], 'sphere');
         }
       }
       renderer.endFXPass();
@@ -1312,6 +1712,8 @@
         reloading: me.reloading,
         reloadProgress,
         adsAmt: me.adsAmt,
+        equipAmt: me.equipAmt,
+        landDip: me.landDip,
       });
     }
 
