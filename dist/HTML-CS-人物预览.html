@@ -1,0 +1,2049 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>HTML CS - 3D 人物与枪械模型预览台</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+    html, body {
+      width: 100%; height: 100%; overflow: hidden;
+      background: #0d1620;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+      color: #eef4fa;
+    }
+    #viewCanvas { width: 100%; height: 100%; display: block; cursor: grab; }
+    #viewCanvas:active { cursor: grabbing; }
+
+    .panel {
+      position: fixed;
+      top: 16px; left: 16px;
+      width: 280px;
+      padding: 16px 18px;
+      border-radius: 12px;
+      background: rgba(12, 20, 30, 0.82);
+      backdrop-filter: blur(12px);
+      border: 1px solid rgba(130, 175, 220, 0.25);
+      box-shadow: 0 12px 36px rgba(0,0,0,0.45);
+    }
+    .badge { font-size: 10.5px; letter-spacing: 1.5px; color: #63b3ed; font-weight: 700; margin-bottom: 4px; }
+    h1 { font-size: 19px; font-weight: 800; margin-bottom: 4px; }
+    .sub { font-size: 12px; color: #9fb3c8; margin-bottom: 14px; }
+    .group-label { font-size: 11.5px; color: #8fb2d1; font-weight: 700; margin: 10px 0 6px; }
+    .btn-row { display: flex; flex-wrap: wrap; gap: 6px; }
+    button {
+      flex: 1 1 auto;
+      padding: 7px 10px;
+      border-radius: 7px;
+      border: 1px solid rgba(150, 185, 220, 0.22);
+      background: rgba(24, 38, 54, 0.78);
+      color: #cfe0f0;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.14s;
+    }
+    button:hover { background: rgba(42, 66, 92, 0.9); color: #fff; }
+    button.active {
+      border-color: #f6ad55;
+      background: rgba(246, 173, 85, 0.25);
+      color: #fff;
+    }
+    .back-link {
+      display: block;
+      margin-top: 14px;
+      text-align: center;
+      padding: 9px;
+      border-radius: 8px;
+      background: linear-gradient(135deg, #e07a24, #d94c26);
+      color: #fff;
+      text-decoration: none;
+      font-size: 13px;
+      font-weight: 800;
+    }
+    .tags {
+      position: fixed;
+      bottom: 20px; left: 50%;
+      transform: translateX(-50%);
+      display: flex; gap: 220px;
+      pointer-events: none;
+    }
+    .tag {
+      padding: 6px 16px;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 800;
+      background: rgba(10, 18, 28, 0.78);
+      border: 1px solid rgba(255,255,255,0.16);
+    }
+    .tag.ct { color: #63b3ed; border-color: rgba(99, 179, 237, 0.5); }
+    .tag.t  { color: #f68755; border-color: rgba(246, 135, 85, 0.5); }
+    .hint {
+      position: fixed;
+      top: 16px; right: 16px;
+      padding: 8px 14px;
+      border-radius: 8px;
+      background: rgba(10, 18, 28, 0.72);
+      font-size: 12px;
+      color: #b7cde0;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="viewCanvas"></canvas>
+
+  <div class="panel">
+    <div class="badge">PROCEDURAL 3D MODEL VIEWER</div>
+    <h1>运输船 · 人物模型预览</h1>
+    <div class="sub">左：保卫者 CT &nbsp;|&nbsp; 右：潜伏者 T</div>
+
+    <div class="group-label">动作姿态</div>
+    <div class="btn-row" id="poseBtns">
+      <button data-pose="idle" class="active">站立戒备</button>
+      <button data-pose="run">战术奔跑</button>
+      <button data-pose="crouch">下蹲瞄准</button>
+    </div>
+
+    <div class="group-label">手持武器</div>
+    <div class="btn-row" id="weaponBtns">
+      <button data-w="m4a1" class="active">M4A1-S</button>
+      <button data-w="ak47">AK-47</button>
+      <button data-w="awp">AWP</button>
+      <button data-w="deagle">沙鹰</button>
+      <button data-w="knife">军刀</button>
+    </div>
+
+    <div class="group-label">展示台旋转</div>
+    <div class="btn-row">
+      <button id="btnSpin" class="active">自动缓慢旋转: 开</button>
+      <button id="btnReset">重置视角</button>
+    </div>
+
+    <a class="back-link" href="HTML-CS-运输船.html">进入运输船局域网对战 →</a>
+  </div>
+
+  <div class="hint">鼠标左键拖动 360° 旋转视角 · 滚轮缩放距离</div>
+
+  <div class="tags">
+    <div class="tag ct">CT 保卫者（FAST 头盔 · 青色护目镜）</div>
+    <div class="tag t">T 潜伏者（红橙头带 · 沙漠战术服）</div>
+  </div>
+
+  <script>
+/* === js/math.js === */
+(function (root) {
+  'use strict';
+
+  const M = {};
+
+  M.mat4 = () => new Float32Array(16);
+
+  M.identity = (out) => {
+    out.fill(0);
+    out[0] = out[5] = out[10] = out[15] = 1;
+    return out;
+  };
+
+  M.multiply = (out, a, b) => {
+    const a00 = a[0], a01 = a[1], a02 = a[2], a03 = a[3];
+    const a10 = a[4], a11 = a[5], a12 = a[6], a13 = a[7];
+    const a20 = a[8], a21 = a[9], a22 = a[10], a23 = a[11];
+    const a30 = a[12], a31 = a[13], a32 = a[14], a33 = a[15];
+
+    let b0 = b[0], b1 = b[1], b2 = b[2], b3 = b[3];
+    out[0] = b0 * a00 + b1 * a10 + b2 * a20 + b3 * a30;
+    out[1] = b0 * a01 + b1 * a11 + b2 * a21 + b3 * a31;
+    out[2] = b0 * a02 + b1 * a12 + b2 * a22 + b3 * a32;
+    out[3] = b0 * a03 + b1 * a13 + b2 * a23 + b3 * a33;
+
+    b0 = b[4]; b1 = b[5]; b2 = b[6]; b3 = b[7];
+    out[4] = b0 * a00 + b1 * a10 + b2 * a20 + b3 * a30;
+    out[5] = b0 * a01 + b1 * a11 + b2 * a21 + b3 * a31;
+    out[6] = b0 * a02 + b1 * a12 + b2 * a22 + b3 * a32;
+    out[7] = b0 * a03 + b1 * a13 + b2 * a23 + b3 * a33;
+
+    b0 = b[8]; b1 = b[9]; b2 = b[10]; b3 = b[11];
+    out[8] = b0 * a00 + b1 * a10 + b2 * a20 + b3 * a30;
+    out[9] = b0 * a01 + b1 * a11 + b2 * a21 + b3 * a31;
+    out[10] = b0 * a02 + b1 * a12 + b2 * a22 + b3 * a32;
+    out[11] = b0 * a03 + b1 * a13 + b2 * a23 + b3 * a33;
+
+    b0 = b[12]; b1 = b[13]; b2 = b[14]; b3 = b[15];
+    out[12] = b0 * a00 + b1 * a10 + b2 * a20 + b3 * a30;
+    out[13] = b0 * a01 + b1 * a11 + b2 * a21 + b3 * a31;
+    out[14] = b0 * a02 + b1 * a12 + b2 * a22 + b3 * a32;
+    out[15] = b0 * a03 + b1 * a13 + b2 * a23 + b3 * a33;
+    return out;
+  };
+
+  M.perspective = (out, fovyRad, aspect, near, far) => {
+    const f = 1.0 / Math.tan(fovyRad * 0.5);
+    out.fill(0);
+    out[0] = f / aspect;
+    out[5] = f;
+    out[10] = (far + near) / (near - far);
+    out[11] = -1;
+    out[14] = (2 * far * near) / (near - far);
+    return out;
+  };
+
+  M.ortho = (out, left, right, bottom, top, near, far) => {
+    const lr = 1 / (left - right);
+    const bt = 1 / (bottom - top);
+    const nf = 1 / (near - far);
+    out.fill(0);
+    out[0] = -2 * lr;
+    out[5] = -2 * bt;
+    out[10] = 2 * nf;
+    out[12] = (left + right) * lr;
+    out[13] = (top + bottom) * bt;
+    out[14] = (far + near) * nf;
+    out[15] = 1;
+    return out;
+  };
+
+  M.lookAt = (out, eye, center, up) => {
+    let zx = eye[0] - center[0];
+    let zy = eye[1] - center[1];
+    let zz = eye[2] - center[2];
+    let len = Math.hypot(zx, zy, zz) || 1;
+    zx /= len; zy /= len; zz /= len;
+
+    let xx = up[1] * zz - up[2] * zy;
+    let xy = up[2] * zx - up[0] * zz;
+    let xz = up[0] * zy - up[1] * zx;
+    len = Math.hypot(xx, xy, xz) || 1;
+    xx /= len; xy /= len; xz /= len;
+
+    const yx = zy * xz - zz * xy;
+    const yy = zz * xx - zx * xz;
+    const yz = zx * xy - zy * xx;
+
+    out[0] = xx; out[1] = yx; out[2] = zx; out[3] = 0;
+    out[4] = xy; out[5] = yy; out[6] = zy; out[7] = 0;
+    out[8] = xz; out[9] = yz; out[10] = zz; out[11] = 0;
+    out[12] = -(xx * eye[0] + xy * eye[1] + xz * eye[2]);
+    out[13] = -(yx * eye[0] + yy * eye[1] + yz * eye[2]);
+    out[14] = -(zx * eye[0] + zy * eye[1] + zz * eye[2]);
+    out[15] = 1;
+    return out;
+  };
+
+  M.fromTRS = (out, tx, ty, tz, rx, ry, rz, sx, sy, sz) => {
+    const cx = Math.cos(rx), sinx = Math.sin(rx);
+    const cy = Math.cos(ry), siny = Math.sin(ry);
+    const cz = Math.cos(rz), sinz = Math.sin(rz);
+
+    // Y * X * Z order
+    const r00 = cy * cz + siny * sinx * sinz;
+    const r01 = cz * siny * sinx - cy * sinz;
+    const r02 = cx * siny;
+
+    const r10 = cx * sinz;
+    const r11 = cx * cz;
+    const r12 = -sinx;
+
+    const r20 = cy * sinx * sinz - cz * siny;
+    const r21 = cy * cz * sinx + siny * sinz;
+    const r22 = cy * cx;
+
+    out[0] = r00 * sx; out[1] = r10 * sx; out[2] = r20 * sx; out[3] = 0;
+    out[4] = r01 * sy; out[5] = r11 * sy; out[6] = r21 * sy; out[7] = 0;
+    out[8] = r02 * sz; out[9] = r12 * sz; out[10] = r22 * sz; out[11] = 0;
+    out[12] = tx;      out[13] = ty;      out[14] = tz;      out[15] = 1;
+    return out;
+  };
+
+  M.translate = (out, a, x, y, z) => {
+    if (out !== a) out.set(a);
+    out[12] = a[0] * x + a[4] * y + a[8] * z + a[12];
+    out[13] = a[1] * x + a[5] * y + a[9] * z + a[13];
+    out[14] = a[2] * x + a[6] * y + a[10] * z + a[14];
+    out[15] = a[3] * x + a[7] * y + a[11] * z + a[15];
+    return out;
+  };
+
+  M.scale = (out, a, x, y, z) => {
+    out[0] = a[0] * x; out[1] = a[1] * x; out[2] = a[2] * x; out[3] = a[3] * x;
+    out[4] = a[4] * y; out[5] = a[5] * y; out[6] = a[6] * y; out[7] = a[7] * y;
+    out[8] = a[8] * z; out[9] = a[9] * z; out[10] = a[10] * z; out[11] = a[11] * z;
+    out[12] = a[12];   out[13] = a[13];   out[14] = a[14];   out[15] = a[15];
+    return out;
+  };
+
+  M.rotateY = (out, a, rad) => {
+    const s = Math.sin(rad), c = Math.cos(rad);
+    const a00 = a[0], a01 = a[1], a02 = a[2], a03 = a[3];
+    const a20 = a[8], a21 = a[9], a22 = a[10], a23 = a[11];
+    if (out !== a) out.set(a);
+    out[0] = a00 * c - a20 * s; out[1] = a01 * c - a21 * s; out[2] = a02 * c - a22 * s; out[3] = a03 * c - a23 * s;
+    out[8] = a00 * s + a20 * c; out[9] = a01 * s + a21 * c; out[10] = a02 * s + a22 * c; out[11] = a03 * s + a23 * c;
+    return out;
+  };
+
+  M.rotateX = (out, a, rad) => {
+    const s = Math.sin(rad), c = Math.cos(rad);
+    const a10 = a[4], a11 = a[5], a12 = a[6], a13 = a[7];
+    const a20 = a[8], a21 = a[9], a22 = a[10], a23 = a[11];
+    if (out !== a) out.set(a);
+    out[4] = a10 * c + a20 * s; out[5] = a11 * c + a21 * s; out[6] = a12 * c + a22 * s; out[7] = a13 * c + a23 * s;
+    out[8] = a20 * c - a10 * s; out[9] = a21 * c - a11 * s; out[10] = a22 * c - a12 * s; out[11] = a23 * c - a13 * s;
+    return out;
+  };
+
+  M.rotateZ = (out, a, rad) => {
+    const s = Math.sin(rad), c = Math.cos(rad);
+    const a00 = a[0], a01 = a[1], a02 = a[2], a03 = a[3];
+    const a10 = a[4], a11 = a[5], a12 = a[6], a13 = a[7];
+    if (out !== a) out.set(a);
+    out[0] = a00 * c + a10 * s; out[1] = a01 * c + a11 * s; out[2] = a02 * c + a12 * s; out[3] = a03 * c + a13 * s;
+    out[4] = a10 * c - a00 * s; out[5] = a11 * c - a01 * s; out[6] = a12 * c - a02 * s; out[7] = a13 * c - a03 * s;
+    return out;
+  };
+
+  M.clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
+  M.lerp = (a, b, t) => a + (b - a) * t;
+  M.lerpAngle = (a, b, t) => {
+    let diff = b - a;
+    while (diff > Math.PI) diff -= Math.PI * 2;
+    while (diff < -Math.PI) diff += Math.PI * 2;
+    return a + diff * t;
+  };
+
+  root.Math3D = M;
+})(window);
+
+
+/* === js/textures.js === */
+(function (root) {
+  'use strict';
+
+  function makeCanvas(w, h) {
+    const c = document.createElement('canvas');
+    c.width = w;
+    c.height = h;
+    return c;
+  }
+
+  function addNoise(ctx, w, h, alpha, mono) {
+    const img = ctx.getImageData(0, 0, w, h);
+    const d = img.data;
+    let seed = 1337;
+    const rnd = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
+    for (let i = 0; i < d.length; i += 4) {
+      const n = (rnd() - 0.5) * 2 * alpha;
+      d[i] = Math.max(0, Math.min(255, d[i] + n));
+      d[i + 1] = Math.max(0, Math.min(255, d[i + 1] + (mono ? n : (rnd() - 0.5) * 2 * alpha)));
+      d[i + 2] = Math.max(0, Math.min(255, d[i + 2] + (mono ? n : (rnd() - 0.5) * 2 * alpha)));
+    }
+    ctx.putImageData(img, 0, 0);
+  }
+
+  // 1. Corrugated Shipping Container Texture
+  function genContainerTex(baseHex, darkHex, hiHex, codeText) {
+    const c = makeCanvas(512, 512);
+    const ctx = c.getContext('2d');
+
+    ctx.fillStyle = baseHex;
+    ctx.fillRect(0, 0, 512, 512);
+
+    // Corrugated vertical steel ribs
+    const ribW = 24;
+    for (let x = 22; x < 490; x += ribW) {
+      const g = ctx.createLinearGradient(x, 0, x + ribW, 0);
+      g.addColorStop(0.0, darkHex);
+      g.addColorStop(0.22, hiHex);
+      g.addColorStop(0.55, baseHex);
+      g.addColorStop(0.82, darkHex);
+      g.addColorStop(1.0, baseHex);
+      ctx.fillStyle = g;
+      ctx.fillRect(x, 26, ribW, 460);
+    }
+
+    // Top & Bottom structural steel rails
+    ctx.fillStyle = darkHex;
+    ctx.fillRect(0, 0, 512, 30);
+    ctx.fillRect(0, 482, 512, 30);
+    ctx.fillStyle = hiHex;
+    ctx.fillRect(0, 28, 512, 4);
+    ctx.fillRect(0, 480, 512, 3);
+
+    // Side pillars & corner castings
+    ctx.fillStyle = darkHex;
+    ctx.fillRect(0, 0, 24, 512);
+    ctx.fillRect(488, 0, 24, 512);
+    ctx.fillStyle = 'rgba(0,0,0,0.35)';
+    ctx.fillRect(4, 4, 18, 22);
+    ctx.fillRect(490, 4, 18, 22);
+    ctx.fillRect(4, 486, 18, 22);
+    ctx.fillRect(490, 486, 18, 22);
+
+    // Subtle weathering & rust streaks along bottom
+    const rust = ctx.createLinearGradient(0, 400, 0, 485);
+    rust.addColorStop(0, 'rgba(72, 38, 18, 0)');
+    rust.addColorStop(1, 'rgba(72, 38, 18, 0.34)');
+    ctx.fillStyle = rust;
+    ctx.fillRect(24, 400, 464, 85);
+
+    // Crisp maritime stencil markings
+    ctx.fillStyle = 'rgba(245, 248, 250, 0.85)';
+    ctx.font = 'bold 34px monospace';
+    ctx.fillText(codeText, 44, 102);
+    ctx.font = 'bold 16px monospace';
+    ctx.fillStyle = 'rgba(240, 244, 248, 0.68)';
+    ctx.fillText('MAX GROSS  30,480 KG', 44, 128);
+    ctx.fillText('TARE        2,250 KG', 44, 148);
+
+    // Cargo stripe badge on right
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.16)';
+    ctx.fillRect(360, 72, 108, 42);
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.78)';
+    ctx.font = 'bold 22px sans-serif';
+    ctx.fillText('CARGO', 376, 101);
+
+    // Scratches
+    ctx.strokeStyle = 'rgba(255,255,255,0.14)';
+    ctx.lineWidth = 1.5;
+    for (let i = 0; i < 18; i++) {
+      const sx = 30 + ((i * 73) % 440);
+      const sy = 50 + ((i * 119) % 400);
+      ctx.beginPath();
+      ctx.moveTo(sx, sy);
+      ctx.lineTo(sx + 18 + (i % 15), sy + ((i % 2) ? 6 : -5));
+      ctx.stroke();
+    }
+
+    addNoise(ctx, 512, 512, 9, true);
+    return c;
+  }
+
+  // 2. Wooden Military Supply Crate Texture
+  function genCrateTex() {
+    const c = makeCanvas(512, 512);
+    const ctx = c.getContext('2d');
+
+    ctx.fillStyle = '#9b7346';
+    ctx.fillRect(0, 0, 512, 512);
+
+    // Horizontal planks
+    const plankH = 64;
+    for (let y = 0; y < 512; y += plankH) {
+      const shade = ((y / plankH) % 2 === 0) ? '#a47b4d' : '#8f683e';
+      ctx.fillStyle = shade;
+      ctx.fillRect(0, y, 512, plankH - 2);
+      // Wood grain lines
+      ctx.strokeStyle = 'rgba(65, 40, 18, 0.22)';
+      ctx.lineWidth = 1.5;
+      for (let g = 0; g < 6; g++) {
+        ctx.beginPath();
+        const gy = y + 6 + g * 10;
+        ctx.moveTo(0, gy);
+        ctx.bezierCurveTo(170, gy + (g % 2 ? 3 : -3), 340, gy - 2, 512, gy + 1);
+        ctx.stroke();
+      }
+      ctx.fillStyle = 'rgba(35, 20, 8, 0.55)';
+      ctx.fillRect(0, y + plankH - 3, 512, 3);
+    }
+
+    // Diagonal brace
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(42, 42, 428, 428);
+    ctx.clip();
+    ctx.translate(256, 256);
+    ctx.rotate(-Math.PI / 4);
+    ctx.fillStyle = '#b48957';
+    ctx.fillRect(-340, -32, 680, 64);
+    ctx.strokeStyle = 'rgba(42, 24, 10, 0.65)';
+    ctx.lineWidth = 4;
+    ctx.strokeRect(-340, -32, 680, 64);
+    ctx.restore();
+
+    // Outer thick wooden frame
+    ctx.fillStyle = '#b28755';
+    ctx.fillRect(0, 0, 512, 44);
+    ctx.fillRect(0, 468, 512, 44);
+    ctx.fillRect(0, 0, 44, 512);
+    ctx.fillRect(468, 0, 44, 512);
+
+    ctx.strokeStyle = 'rgba(38, 22, 10, 0.72)';
+    ctx.lineWidth = 4;
+    ctx.strokeRect(2, 2, 508, 508);
+    ctx.strokeRect(44, 44, 424, 424);
+
+    // Metal corner brackets & nails
+    ctx.fillStyle = '#3a3f44';
+    const cs = 38;
+    ctx.fillRect(0, 0, cs, cs);
+    ctx.fillRect(512 - cs, 0, cs, cs);
+    ctx.fillRect(0, 512 - cs, cs, cs);
+    ctx.fillRect(512 - cs, 512 - cs, cs, cs);
+
+    ctx.fillStyle = '#1e2124';
+    for (const [nx, ny] of [[12,12],[26,12],[12,26],[498,12],[484,12],[498,26],[12,498],[26,498],[498,498],[484,498]]) {
+      ctx.beginPath(); ctx.arc(nx, ny, 3.2, 0, Math.PI * 2); ctx.fill();
+    }
+
+    // Military stencil
+    ctx.fillStyle = 'rgba(30, 24, 18, 0.68)';
+    ctx.font = 'bold 28px monospace';
+    ctx.fillText('SUPPLY 5.56', 70, 96);
+
+    addNoise(ctx, 512, 512, 11, true);
+    return c;
+  }
+
+  // 3. Riveted Steel Ship Deck Texture
+  function genDeckTex() {
+    const c = makeCanvas(512, 512);
+    const ctx = c.getContext('2d');
+
+    ctx.fillStyle = '#4a535d';
+    ctx.fillRect(0, 0, 512, 512);
+
+    // Steel plate grid
+    for (let y = 0; y < 512; y += 128) {
+      for (let x = 0; x < 512; x += 256) {
+        const shade = ((x / 256 + y / 128) % 2 === 0) ? '#4e5863' : '#46505a';
+        ctx.fillStyle = shade;
+        ctx.fillRect(x + 2, y + 2, 252, 124);
+        ctx.strokeStyle = 'rgba(20, 25, 30, 0.6)';
+        ctx.lineWidth = 3;
+        ctx.strokeRect(x + 1.5, y + 1.5, 253, 125);
+        // Plate rivets
+        ctx.fillStyle = 'rgba(210, 220, 230, 0.25)';
+        for (let rx = x + 16; rx < x + 248; rx += 32) {
+          ctx.fillRect(rx, y + 8, 4, 4);
+          ctx.fillRect(rx, y + 114, 4, 4);
+        }
+      }
+    }
+
+    // Subtle diamond-plate non-slip hatch
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.05)';
+    ctx.lineWidth = 1;
+    for (let i = -512; i < 1024; i += 24) {
+      ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i + 512, 512); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(i + 512, 0); ctx.lineTo(i, 512); ctx.stroke();
+    }
+
+    addNoise(ctx, 512, 512, 10, true);
+    return c;
+  }
+
+  // 4. Naval Bulkhead Wall Texture
+  function genWallHullTex() {
+    const c = makeCanvas(512, 512);
+    const ctx = c.getContext('2d');
+    const g = ctx.createLinearGradient(0, 0, 0, 512);
+    g.addColorStop(0, '#6a7886');
+    g.addColorStop(0.75, '#596673');
+    g.addColorStop(1, '#434d58');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, 512, 512);
+
+    // Panel seams & ribs
+    ctx.strokeStyle = 'rgba(25, 32, 38, 0.45)';
+    ctx.lineWidth = 3;
+    for (let x = 0; x < 512; x += 128) {
+      ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, 512); ctx.stroke();
+      ctx.fillStyle = 'rgba(255,255,255,0.08)';
+      ctx.fillRect(x + 3, 0, 3, 512);
+    }
+    for (let y = 128; y < 512; y += 128) {
+      ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(512, y); ctx.stroke();
+    }
+    // Lower hazard stripe accent
+    ctx.fillStyle = '#d4a024';
+    ctx.fillRect(0, 466, 512, 46);
+    ctx.fillStyle = '#1f2328';
+    for (let x = -64; x < 576; x += 48) {
+      ctx.beginPath();
+      ctx.moveTo(x, 466); ctx.lineTo(x + 24, 466);
+      ctx.lineTo(x - 10, 512); ctx.lineTo(x - 34, 512);
+      ctx.closePath(); ctx.fill();
+    }
+
+    addNoise(ctx, 512, 512, 8, true);
+    return c;
+  }
+
+  // 5. Industrial Hazard Stripe Texture
+  function genHazardTex() {
+    const c = makeCanvas(256, 256);
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#e0a922';
+    ctx.fillRect(0, 0, 256, 256);
+    ctx.fillStyle = '#1c1f24';
+    for (let x = -256; x < 512; x += 64) {
+      ctx.beginPath();
+      ctx.moveTo(x, 0); ctx.lineTo(x + 32, 0);
+      ctx.lineTo(x - 96, 256); ctx.lineTo(x - 128, 256);
+      ctx.closePath(); ctx.fill();
+    }
+    addNoise(ctx, 256, 256, 8, true);
+    return c;
+  }
+
+  // 6. Bridge White & Bridge Glass & Hull Red
+  function genSolidWeatheredTex(hex, seamColor, noiseAmt) {
+    const c = makeCanvas(256, 256);
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = hex;
+    ctx.fillRect(0, 0, 256, 256);
+    if (seamColor) {
+      ctx.strokeStyle = seamColor;
+      ctx.lineWidth = 2;
+      ctx.strokeRect(1, 1, 254, 126);
+      ctx.strokeRect(1, 129, 254, 126);
+    }
+    addNoise(ctx, 256, 256, noiseAmt || 7, true);
+    return c;
+  }
+
+  function genBridgeGlassTex() {
+    const c = makeCanvas(256, 256);
+    const ctx = c.getContext('2d');
+    const g = ctx.createLinearGradient(0, 0, 0, 256);
+    g.addColorStop(0, '#1c3e5a');
+    g.addColorStop(0.45, '#2b5e82');
+    g.addColorStop(1, '#102436');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, 256, 256);
+    // Diagonal sky sheen
+    ctx.fillStyle = 'rgba(200, 232, 255, 0.16)';
+    ctx.beginPath();
+    ctx.moveTo(0, 0); ctx.lineTo(140, 0); ctx.lineTo(60, 256); ctx.lineTo(0, 256);
+    ctx.closePath(); ctx.fill();
+    // Window mullions
+    ctx.fillStyle = '#1b2229';
+    ctx.fillRect(0, 0, 256, 14);
+    ctx.fillRect(0, 242, 256, 14);
+    ctx.fillRect(0, 0, 12, 256);
+    ctx.fillRect(122, 0, 12, 256);
+    ctx.fillRect(244, 0, 12, 256);
+    return c;
+  }
+
+  // 7. Brushed Gunmetal & Wood Stock & Tactical Armor
+  function genGunMetalTex(baseHex, streakAlpha) {
+    const c = makeCanvas(256, 256);
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = baseHex;
+    ctx.fillRect(0, 0, 256, 256);
+    for (let y = 0; y < 256; y += 2) {
+      ctx.fillStyle = (y % 4 === 0) ? `rgba(255,255,255,${streakAlpha})` : `rgba(0,0,0,${streakAlpha})`;
+      ctx.fillRect(0, y, 256, 1);
+    }
+    addNoise(ctx, 256, 256, 6, true);
+    return c;
+  }
+
+  function genWoodStockTex() {
+    const c = makeCanvas(256, 256);
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#7e4926';
+    ctx.fillRect(0, 0, 256, 256);
+    for (let y = 0; y < 256; y += 5) {
+      ctx.strokeStyle = (y % 10 === 0) ? 'rgba(48, 22, 8, 0.35)' : 'rgba(165, 102, 52, 0.22)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.bezierCurveTo(85, y + 4, 170, y - 4, 256, y);
+      ctx.stroke();
+    }
+    addNoise(ctx, 256, 256, 6, true);
+    return c;
+  }
+
+  function genTacticalFabricTex(baseHex, patch1, patch2, patch3) {
+    const c = makeCanvas(256, 256);
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = baseHex;
+    ctx.fillRect(0, 0, 256, 256);
+
+    // Organic multi-tone tactical camo patches (tiled cleanly)
+    let seed = 4219;
+    const rnd = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
+    const cols = [patch1, patch2, patch3];
+    for (let i = 0; i < 65; i++) {
+      ctx.fillStyle = cols[i % cols.length];
+      const x = rnd() * 256;
+      const y = rnd() * 256;
+      const rx = 14 + rnd() * 34;
+      const ry = 10 + rnd() * 26;
+      const rot = rnd() * Math.PI;
+      for (const ox of [-256, 0, 256]) {
+        for (const oy of [-256, 0, 256]) {
+          ctx.save();
+          ctx.translate(x + ox, y + oy);
+          ctx.rotate(rot);
+          ctx.beginPath();
+          ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+      }
+    }
+
+    // Subtle ripstop weave lines
+    ctx.strokeStyle = 'rgba(0, 0, 0, 0.08)';
+    ctx.lineWidth = 1;
+    for (let i = 0; i < 256; i += 8) {
+      ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i, 256); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(0, i); ctx.lineTo(256, i); ctx.stroke();
+    }
+    addNoise(ctx, 256, 256, 6, true);
+    return c;
+  }
+
+  function buildAllTextures(renderer) {
+    renderer.uploadTexture('container_red', genContainerTex('#b43a2e', '#7b221a', '#d4584a', 'CS-401'), { roughness: 0.45, metallic: 0.35 });
+    renderer.uploadTexture('container_blue', genContainerTex('#275b88', '#173a59', '#3f7eb3', 'CT-804'), { roughness: 0.45, metallic: 0.35 });
+    renderer.uploadTexture('container_green', genContainerTex('#2d6e52', '#1b4734', '#448f6e', 'NV-209'), { roughness: 0.48, metallic: 0.32 });
+    renderer.uploadTexture('container_yellow', genContainerTex('#c88d26', '#8a5d12', '#e2ad47', 'CG-772'), { roughness: 0.46, metallic: 0.30 });
+    renderer.uploadTexture('container_grey', genContainerTex('#5e6873', '#3b434b', '#7f8b96', 'SH-118'), { roughness: 0.44, metallic: 0.42 });
+
+    renderer.uploadTexture('crate_wood', genCrateTex(), { roughness: 0.78, metallic: 0.05 });
+    renderer.uploadTexture('deck_steel', genDeckTex(), { roughness: 0.50, metallic: 0.45 });
+    renderer.uploadTexture('wall_hull', genWallHullTex(), { roughness: 0.52, metallic: 0.38 });
+    renderer.uploadTexture('hull_red', genSolidWeatheredTex('#7a2622', 'rgba(0,0,0,0.22)', 9), { roughness: 0.60, metallic: 0.25 });
+    renderer.uploadTexture('bridge_white', genSolidWeatheredTex('#dde3e9', 'rgba(30,45,60,0.18)', 5), { roughness: 0.42, metallic: 0.12 });
+    renderer.uploadTexture('bridge_glass', genBridgeGlassTex(), { roughness: 0.12, metallic: 0.75 });
+    renderer.uploadTexture('hazard', genHazardTex(), { roughness: 0.50, metallic: 0.15 });
+
+    // Weapons & Characters
+    renderer.uploadTexture('metal_dark', genGunMetalTex('#2a2f36', 0.06), { roughness: 0.34, metallic: 0.65 });
+    renderer.uploadTexture('metal_gun', genGunMetalTex('#464e58', 0.08), { roughness: 0.26, metallic: 0.80 });
+    renderer.uploadTexture('metal_chrome', genGunMetalTex('#b5bec7', 0.10), { roughness: 0.16, metallic: 0.92 });
+    renderer.uploadTexture('wood_ak', genWoodStockTex(), { roughness: 0.58, metallic: 0.06 });
+    renderer.uploadTexture('awp_olive', genTacticalFabricTex('#4a5c3d', '#3b4b30', '#586b49', '#2f3d26'), { roughness: 0.62, metallic: 0.12 });
+    renderer.uploadTexture('camo_ct', genTacticalFabricTex('#273950', '#1c2a3c', '#324a66', '#16202e'), { roughness: 0.68, metallic: 0.12 });
+    renderer.uploadTexture('camo_t', genTacticalFabricTex('#8a7352', '#6e583b', '#a18965', '#4f4434'), { roughness: 0.72, metallic: 0.08 });
+    renderer.uploadTexture('skin', genSolidWeatheredTex('#d7a583', null, 4), { roughness: 0.78, metallic: 0.02 });
+    renderer.uploadTexture('visor_ct', genSolidWeatheredTex('#35b7e8', null, 2), { roughness: 0.12, metallic: 0.85, emissive: 0.18 });
+    renderer.uploadTexture('accent_t', genSolidWeatheredTex('#d44d2a', null, 3), { roughness: 0.55, metallic: 0.10, emissive: 0.06 });
+    renderer.uploadTexture('reticle_glow', genSolidWeatheredTex('#ff3838', null, 0), { roughness: 0.2, metallic: 0.0, emissive: 1.2 });
+  }
+
+  root.ProceduralTextures = { buildAllTextures };
+})(window);
+
+
+/* === js/renderer.js === */
+(function (root) {
+  'use strict';
+
+  const M = root.Math3D;
+
+  // =========================================================================
+  // Shaders (WebGL2 GLSL ES 3.00)
+  // =========================================================================
+  const SHADOW_VS = `#version 300 es
+    precision highp float;
+    layout(location=0) in vec3 aPos;
+    uniform mat4 uLightVP;
+    uniform mat4 uModel;
+    void main() {
+      gl_Position = uLightVP * uModel * vec4(aPos, 1.0);
+    }
+  `;
+
+  const SHADOW_FS = `#version 300 es
+    precision highp float;
+    void main() {}
+  `;
+
+  const LIT_VS = `#version 300 es
+    precision highp float;
+    layout(location=0) in vec3 aPos;
+    layout(location=1) in vec3 aNormal;
+    layout(location=2) in vec2 aUV;
+
+    uniform mat4 uVP;
+    uniform mat4 uModel;
+    uniform mat4 uLightVP;
+    uniform vec2 uUVScale;
+
+    out vec3 vWorldPos;
+    out vec3 vNormal;
+    out vec2 vUV;
+    out vec4 vLightPos;
+
+    void main() {
+      vec4 wp = uModel * vec4(aPos, 1.0);
+      vWorldPos = wp.xyz;
+      vNormal = normalize(mat3(uModel) * aNormal);
+      vUV = aUV * uUVScale;
+      vLightPos = uLightVP * wp;
+      gl_Position = uVP * wp;
+    }
+  `;
+
+  const LIT_FS = `#version 300 es
+    precision highp float;
+
+    in vec3 vWorldPos;
+    in vec3 vNormal;
+    in vec2 vUV;
+    in vec4 vLightPos;
+
+    uniform sampler2D uTex;
+    uniform sampler2D uShadowMap;
+    uniform vec3 uColor;
+    uniform vec3 uCamPos;
+    uniform vec3 uSunDir;
+    uniform vec3 uSunColor;
+    uniform float uRoughness;
+    uniform float uMetallic;
+    uniform float uEmissive;
+    uniform float uUseShadow;
+    uniform float uFogDensity;
+
+    // Dynamic muzzle flash point light
+    uniform vec3 uPointPos;
+    uniform vec3 uPointColor;
+    uniform float uPointIntensity;
+
+    out vec4 outColor;
+
+    float calcShadow(vec4 lightPos, vec3 N, vec3 L) {
+      if (uUseShadow < 0.5) return 1.0;
+      vec3 proj = lightPos.xyz / lightPos.w;
+      proj = proj * 0.5 + 0.5;
+      if (proj.x < 0.0 || proj.x > 1.0 || proj.y < 0.0 || proj.y > 1.0 || proj.z > 1.0) {
+        return 1.0;
+      }
+      float bias = max(0.0022 * (1.0 - dot(N, L)), 0.0007);
+      float shadow = 0.0;
+      vec2 texelSize = vec2(1.0 / 2048.0);
+      for (int x = -1; x <= 1; x++) {
+        for (int y = -1; y <= 1; y++) {
+          float pcfDepth = texture(uShadowMap, proj.xy + vec2(x, y) * texelSize).r;
+          shadow += (proj.z - bias > pcfDepth) ? 0.0 : 1.0;
+        }
+      }
+      return shadow / 9.0;
+    }
+
+    vec3 acesToneMap(vec3 x) {
+      const float a = 2.51;
+      const float b = 0.03;
+      const float c = 2.43;
+      const float d = 0.59;
+      const float e = 0.14;
+      return clamp((x * (a * x + b)) / (x * (c * x + d) + e), 0.0, 1.0);
+    }
+
+    void main() {
+      vec3 texCol = texture(uTex, vUV).rgb;
+      vec3 albedo = pow(texCol * uColor, vec3(2.2)); // to linear
+
+      vec3 N = normalize(vNormal);
+      vec3 V = normalize(uCamPos - vWorldPos);
+      vec3 L = normalize(uSunDir);
+      vec3 H = normalize(L + V);
+
+      float NdotL = max(dot(N, L), 0.0);
+      float shadow = calcShadow(vLightPos, N, L);
+
+      // Hemisphere ambient (maritime sky + warm deck bounce)
+      float hemi = N.y * 0.5 + 0.5;
+      vec3 skyAmb = vec3(0.32, 0.48, 0.68);
+      vec3 gndAmb = vec3(0.16, 0.15, 0.14);
+      vec3 ambient = mix(gndAmb, skyAmb, hemi) * albedo * 0.72;
+
+      // Specular (Blinn-Phong with Fresnel)
+      float shininess = mix(140.0, 10.0, uRoughness);
+      float specPow = pow(max(dot(N, H), 0.0), shininess);
+      float fresnel = pow(1.0 - max(dot(N, V), 0.0), 4.0);
+      vec3 F0 = mix(vec3(0.04), albedo, uMetallic);
+      vec3 specColor = mix(F0, vec3(1.0), fresnel * 0.5) * specPow * (1.15 - uRoughness * 0.85);
+
+      // Rim sky reflection on metallic surfaces
+      vec3 rim = skyAmb * fresnel * (0.28 + 0.45 * uMetallic) * (1.0 - uRoughness * 0.6);
+
+      vec3 direct = (albedo * (1.0 - uMetallic * 0.65) + specColor) * uSunColor * NdotL * shadow;
+
+      // Dynamic muzzle flash point light
+      vec3 pointLight = vec3(0.0);
+      if (uPointIntensity > 0.01) {
+        vec3 toP = uPointPos - vWorldPos;
+        float dist = length(toP);
+        vec3 PL = toP / max(dist, 0.001);
+        float atten = uPointIntensity / (1.0 + 0.14 * dist * dist);
+        float pNdotL = max(dot(N, PL), 0.0);
+        pointLight = albedo * uPointColor * pNdotL * atten;
+      }
+
+      vec3 color = ambient + direct + rim + pointLight + albedo * uEmissive;
+
+      // Atmospheric maritime distance fog
+      if (uFogDensity > 0.0) {
+        float dist = length(vWorldPos - uCamPos);
+        float fogFactor = 1.0 - exp(-dist * uFogDensity);
+        fogFactor = clamp(fogFactor, 0.0, 0.88);
+        vec3 fogColor = vec3(0.56, 0.68, 0.80);
+        // Warm sun-side fog scatter
+        float sunAmt = max(dot(normalize(vWorldPos - uCamPos), L), 0.0);
+        fogColor = mix(fogColor, vec3(0.88, 0.78, 0.62), pow(sunAmt, 5.0) * 0.45);
+        color = mix(color, fogColor, fogFactor);
+      }
+
+      color = acesToneMap(color);
+      color = pow(color, vec3(1.0 / 2.2));
+      outColor = vec4(color, 1.0);
+    }
+  `;
+
+  // Procedural Skybox Shader (Sun, Sky Gradient, Horizon Glow, Soft Drifting Clouds)
+  const SKY_VS = `#version 300 es
+    precision highp float;
+    const vec2 POS[3] = vec2[3](vec2(-1.0, -1.0), vec2(3.0, -1.0), vec2(-1.0, 3.0));
+    out vec2 vNDC;
+    void main() {
+      vNDC = POS[gl_VertexID];
+      gl_Position = vec4(vNDC, 0.9999, 1.0);
+    }
+  `;
+
+  const SKY_FS = `#version 300 es
+    precision highp float;
+    in vec2 vNDC;
+    uniform mat4 uInvVP;
+    uniform vec3 uSunDir;
+    uniform float uTime;
+    out vec4 outColor;
+
+    float hash(vec2 p) {
+      return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
+    }
+    float noise(vec2 p) {
+      vec2 i = floor(p);
+      vec2 f = fract(p);
+      f = f * f * (3.0 - 2.0 * f);
+      return mix(
+        mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x),
+        mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x),
+        f.y
+      );
+    }
+    float fbm(vec2 p) {
+      float v = 0.0, a = 0.5;
+      for (int i = 0; i < 4; i++) {
+        v += a * noise(p);
+        p *= 2.05;
+        a *= 0.5;
+      }
+      return v;
+    }
+
+    void main() {
+      vec4 nearP = uInvVP * vec4(vNDC, -1.0, 1.0);
+      vec4 farP  = uInvVP * vec4(vNDC,  1.0, 1.0);
+      vec3 dir = normalize(farP.xyz / farP.w - nearP.xyz / nearP.w);
+
+      float y = clamp(dir.y, 0.0, 1.0);
+      vec3 zenith = vec3(0.14, 0.34, 0.64);
+      vec3 midSky = vec3(0.36, 0.58, 0.80);
+      vec3 horizon = vec3(0.76, 0.82, 0.86);
+
+      vec3 col = mix(horizon, midSky, pow(y, 0.45));
+      col = mix(col, zenith, pow(y, 1.25));
+
+      vec3 sunDir = normalize(uSunDir);
+      float sunDot = max(dot(dir, sunDir), 0.0);
+      // Warm atmospheric scattering around sun
+      col += vec3(1.0, 0.78, 0.48) * pow(sunDot, 7.0) * 0.42;
+      col += vec3(1.0, 0.94, 0.82) * pow(sunDot, 90.0) * 0.9;
+      // Crisp sun disc
+      col += vec3(1.4, 1.3, 1.1) * smoothstep(0.9985, 0.9994, sunDot);
+
+      // Soft maritime clouds
+      if (dir.y > 0.03) {
+        vec2 uv = dir.xz / (dir.y + 0.18) * 1.45 + vec2(uTime * 0.008, uTime * 0.004);
+        float c = fbm(uv);
+        float cloudMask = smoothstep(0.48, 0.78, c) * smoothstep(0.03, 0.25, dir.y);
+        vec3 cloudCol = mix(vec3(0.92, 0.94, 0.97), vec3(1.0, 0.92, 0.80), pow(sunDot, 3.0) * 0.6);
+        col = mix(col, cloudCol, cloudMask * 0.68);
+      }
+
+      // Below horizon ocean blend
+      if (dir.y < 0.0) {
+        col = mix(horizon, vec3(0.08, 0.20, 0.34), clamp(-dir.y * 8.0, 0.0, 1.0));
+      }
+
+      outColor = vec4(col, 1.0);
+    }
+  `;
+
+  // Animated Ocean Water Shader
+  const WATER_VS = `#version 300 es
+    precision highp float;
+    layout(location=0) in vec3 aPos;
+    uniform mat4 uVP;
+    uniform float uTime;
+    out vec3 vWorldPos;
+    void main() {
+      vec3 p = aPos;
+      p.y += sin(p.x * 0.12 + uTime * 1.3) * 0.18 + cos(p.z * 0.10 + uTime * 1.05) * 0.16;
+      vWorldPos = p;
+      gl_Position = uVP * vec4(p, 1.0);
+    }
+  `;
+
+  const WATER_FS = `#version 300 es
+    precision highp float;
+    in vec3 vWorldPos;
+    uniform vec3 uCamPos;
+    uniform vec3 uSunDir;
+    uniform float uTime;
+    out vec4 outColor;
+
+    void main() {
+      vec2 p = vWorldPos.xz;
+      // Analytical multi-wave normal perturbation
+      float w1 = sin(p.x * 0.35 + uTime * 1.8) * cos(p.y * 0.28 + uTime * 1.4);
+      float w2 = sin(p.x * 0.92 - uTime * 2.3 + p.y * 0.65) * 0.45;
+      float w3 = cos(p.x * 1.7 + p.y * 1.5 - uTime * 2.9) * 0.22;
+      vec3 N = normalize(vec3((w1 + w2) * 0.14, 1.0, (w2 + w3) * 0.14));
+
+      vec3 V = normalize(uCamPos - vWorldPos);
+      vec3 L = normalize(uSunDir);
+      vec3 H = normalize(L + V);
+
+      float fresnel = pow(1.0 - max(dot(N, V), 0.0), 4.0);
+      vec3 deepCol = vec3(0.04, 0.16, 0.28);
+      vec3 skyRefl = vec3(0.42, 0.62, 0.80);
+      vec3 col = mix(deepCol, skyRefl, clamp(fresnel * 0.85 + 0.12, 0.0, 1.0));
+
+      // Sun glitter on ocean waves
+      float spec = pow(max(dot(N, H), 0.0), 140.0);
+      col += vec3(1.1, 0.95, 0.72) * spec * 1.25;
+
+      // Distance horizon fog
+      float dist = length(vWorldPos - uCamPos);
+      float fog = clamp(1.0 - exp(-dist * 0.0085), 0.0, 0.95);
+      col = mix(col, vec3(0.68, 0.77, 0.84), fog);
+
+      outColor = vec4(col, 1.0);
+    }
+  `;
+
+  // Unlit Additive/Alpha FX Shader (Tracers, Muzzle Flash, Sparks)
+  const FX_VS = `#version 300 es
+    precision highp float;
+    layout(location=0) in vec3 aPos;
+    uniform mat4 uVP;
+    uniform mat4 uModel;
+    void main() {
+      gl_Position = uVP * uModel * vec4(aPos, 1.0);
+    }
+  `;
+
+  const FX_FS = `#version 300 es
+    precision highp float;
+    uniform vec4 uColor;
+    out vec4 outColor;
+    void main() {
+      outColor = uColor;
+    }
+  `;
+
+  // =========================================================================
+  // Geometry Builders (Unit Box & Ocean Plane)
+  // =========================================================================
+  function createBoxMesh(gl) {
+    // 24 vertices (4 per face), pos(3) + normal(3) + uv(2)
+    const v = new Float32Array([
+      // +Z
+      -0.5,-0.5, 0.5,  0, 0, 1,  0,0,   0.5,-0.5, 0.5,  0, 0, 1,  1,0,   0.5, 0.5, 0.5,  0, 0, 1,  1,1,  -0.5, 0.5, 0.5,  0, 0, 1,  0,1,
+      // -Z
+       0.5,-0.5,-0.5,  0, 0,-1,  0,0,  -0.5,-0.5,-0.5,  0, 0,-1,  1,0,  -0.5, 0.5,-0.5,  0, 0,-1,  1,1,   0.5, 0.5,-0.5,  0, 0,-1,  0,1,
+      // +X
+       0.5,-0.5, 0.5,  1, 0, 0,  0,0,   0.5,-0.5,-0.5,  1, 0, 0,  1,0,   0.5, 0.5,-0.5,  1, 0, 0,  1,1,   0.5, 0.5, 0.5,  1, 0, 0,  0,1,
+      // -X
+      -0.5,-0.5,-0.5, -1, 0, 0,  0,0,  -0.5,-0.5, 0.5, -1, 0, 0,  1,0,  -0.5, 0.5, 0.5, -1, 0, 0,  1,1,  -0.5, 0.5,-0.5, -1, 0, 0,  0,1,
+      // +Y
+      -0.5, 0.5, 0.5,  0, 1, 0,  0,0,   0.5, 0.5, 0.5,  0, 1, 0,  1,0,   0.5, 0.5,-0.5,  0, 1, 0,  1,1,  -0.5, 0.5,-0.5,  0, 1, 0,  0,1,
+      // -Y
+      -0.5,-0.5,-0.5,  0,-1, 0,  0,0,   0.5,-0.5,-0.5,  0,-1, 0,  1,0,   0.5,-0.5, 0.5,  0,-1, 0,  1,1,  -0.5,-0.5, 0.5,  0,-1, 0,  0,1,
+    ]);
+    const idx = new Uint16Array([
+      0,1,2, 0,2,3,   4,5,6, 4,6,7,   8,9,10, 8,10,11,
+      12,13,14, 12,14,15,  16,17,18, 16,18,19,  20,21,22, 20,22,23,
+    ]);
+
+    const vao = gl.createVertexArray();
+    gl.bindVertexArray(vao);
+    const vbo = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, vbo);
+    gl.bufferData(gl.ARRAY_BUFFER, v, gl.STATIC_DRAW);
+
+    const ebo = gl.createBuffer();
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ebo);
+    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, idx, gl.STATIC_DRAW);
+
+    gl.enableVertexAttribArray(0);
+    gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 32, 0);
+    gl.enableVertexAttribArray(1);
+    gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 32, 12);
+    gl.enableVertexAttribArray(2);
+    gl.vertexAttribPointer(2, 2, gl.FLOAT, false, 32, 24);
+    gl.bindVertexArray(null);
+    return { vao, count: idx.length };
+  }
+
+  function createSphereMesh(gl, stacks, slices) {
+    const verts = [];
+    const idx = [];
+    for (let i = 0; i <= stacks; i++) {
+      const v = i / stacks;
+      const phi = v * Math.PI;
+      const sinP = Math.sin(phi), cosP = Math.cos(phi);
+      for (let j = 0; j <= slices; j++) {
+        const u = j / slices;
+        const theta = u * Math.PI * 2;
+        const nx = sinP * Math.cos(theta);
+        const ny = cosP;
+        const nz = sinP * Math.sin(theta);
+        verts.push(nx * 0.5, ny * 0.5, nz * 0.5, nx, ny, nz, u, v);
+      }
+    }
+    for (let i = 0; i < stacks; i++) {
+      for (let j = 0; j < slices; j++) {
+        const a = i * (slices + 1) + j;
+        const b = a + slices + 1;
+        // Outward CCW winding
+        idx.push(a, a + 1, b, b, a + 1, b + 1);
+      }
+    }
+    const vao = gl.createVertexArray();
+    gl.bindVertexArray(vao);
+    const vbo = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, vbo);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(verts), gl.STATIC_DRAW);
+    const ebo = gl.createBuffer();
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ebo);
+    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(idx), gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 32, 0);
+    gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 32, 12);
+    gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 2, gl.FLOAT, false, 32, 24);
+    gl.bindVertexArray(null);
+    return { vao, count: idx.length };
+  }
+
+  function createCylinderMesh(gl, segs) {
+    const verts = [];
+    const idx = [];
+    for (let i = 0; i <= segs; i++) {
+      const u = i / segs;
+      const a = u * Math.PI * 2;
+      const nx = Math.cos(a), nz = Math.sin(a);
+      verts.push(nx * 0.5, -0.5, nz * 0.5, nx, 0, nz, u, 0);
+      verts.push(nx * 0.5,  0.5, nz * 0.5, nx, 0, nz, u, 1);
+    }
+    for (let i = 0; i < segs; i++) {
+      const k = i * 2;
+      // Outward CCW winding: (top - bot) x (next - bot) points along (+cos a, 0, +sin a)
+      idx.push(k, k + 1, k + 2, k + 1, k + 3, k + 2);
+    }
+    const topCenter = verts.length / 8;
+    verts.push(0, 0.5, 0, 0, 1, 0, 0.5, 0.5);
+    for (let i = 0; i <= segs; i++) {
+      const a = (i / segs) * Math.PI * 2;
+      const nx = Math.cos(a), nz = Math.sin(a);
+      verts.push(nx * 0.5, 0.5, nz * 0.5, 0, 1, 0, nx * 0.5 + 0.5, nz * 0.5 + 0.5);
+    }
+    for (let i = 0; i < segs; i++) {
+      idx.push(topCenter, topCenter + 1 + i + 1, topCenter + 1 + i);
+    }
+    const botCenter = verts.length / 8;
+    verts.push(0, -0.5, 0, 0, -1, 0, 0.5, 0.5);
+    for (let i = 0; i <= segs; i++) {
+      const a = (i / segs) * Math.PI * 2;
+      const nx = Math.cos(a), nz = Math.sin(a);
+      verts.push(nx * 0.5, -0.5, nz * 0.5, 0, -1, 0, nx * 0.5 + 0.5, nz * 0.5 + 0.5);
+    }
+    for (let i = 0; i < segs; i++) {
+      idx.push(botCenter, botCenter + 1 + i, botCenter + 1 + i + 1);
+    }
+    const vao = gl.createVertexArray();
+    gl.bindVertexArray(vao);
+    const vbo = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, vbo);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(verts), gl.STATIC_DRAW);
+    const ebo = gl.createBuffer();
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ebo);
+    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(idx), gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 32, 0);
+    gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 32, 12);
+    gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 2, gl.FLOAT, false, 32, 24);
+    gl.bindVertexArray(null);
+    return { vao, count: idx.length };
+  }
+
+  function createOceanMesh(gl, size, segs, yLevel) {
+    const verts = [];
+    const idx = [];
+    for (let z = 0; z <= segs; z++) {
+      for (let x = 0; x <= segs; x++) {
+        const px = (x / segs - 0.5) * size;
+        const pz = (z / segs - 0.5) * size;
+        verts.push(px, yLevel, pz);
+      }
+    }
+    for (let z = 0; z < segs; z++) {
+      for (let x = 0; x < segs; x++) {
+        const i = z * (segs + 1) + x;
+        idx.push(i, i + segs + 1, i + 1, i + 1, i + segs + 1, i + segs + 2);
+      }
+    }
+    const vao = gl.createVertexArray();
+    gl.bindVertexArray(vao);
+    const vbo = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, vbo);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(verts), gl.STATIC_DRAW);
+    const ebo = gl.createBuffer();
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ebo);
+    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(idx), gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(0);
+    gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 12, 0);
+    gl.bindVertexArray(null);
+    return { vao, count: idx.length };
+  }
+
+  function compileProgram(gl, vsSrc, fsSrc) {
+    const vs = gl.createShader(gl.VERTEX_SHADER);
+    gl.shaderSource(vs, vsSrc);
+    gl.compileShader(vs);
+    if (!gl.getShaderParameter(vs, gl.COMPILE_STATUS)) {
+      throw new Error('VS error: ' + gl.getShaderInfoLog(vs));
+    }
+    const fs = gl.createShader(gl.FRAGMENT_SHADER);
+    gl.shaderSource(fs, fsSrc);
+    gl.compileShader(fs);
+    if (!gl.getShaderParameter(fs, gl.COMPILE_STATUS)) {
+      throw new Error('FS error: ' + gl.getShaderInfoLog(fs));
+    }
+    const prog = gl.createProgram();
+    gl.attachShader(prog, vs);
+    gl.attachShader(prog, fs);
+    gl.linkProgram(prog);
+    if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) {
+      throw new Error('Program link error: ' + gl.getProgramInfoLog(prog));
+    }
+    return prog;
+  }
+
+  // Matrix inverse for skybox ray direction
+  function invertMat4(out, a) {
+    const a00=a[0],a01=a[1],a02=a[2],a03=a[3],a10=a[4],a11=a[5],a12=a[6],a13=a[7],
+          a20=a[8],a21=a[9],a22=a[10],a23=a[11],a30=a[12],a31=a[13],a32=a[14],a33=a[15];
+    const b00=a00*a11-a01*a10, b01=a00*a12-a02*a10, b02=a00*a13-a03*a10,
+          b03=a01*a12-a02*a11, b04=a01*a13-a03*a11, b05=a02*a13-a03*a12,
+          b06=a20*a31-a21*a30, b07=a20*a32-a22*a30, b08=a20*a33-a23*a30,
+          b09=a21*a32-a22*a31, b10=a21*a33-a23*a31, b11=a22*a33-a23*a32;
+    let det = b00*b11 - b01*b10 + b02*b09 + b03*b08 - b04*b07 + b05*b06;
+    if (!det) return out;
+    det = 1.0 / det;
+    out[0]=(a11*b11-a12*b10+a13*b09)*det; out[1]=(a02*b10-a01*b11-a03*b09)*det;
+    out[2]=(a31*b05-a32*b04+a33*b03)*det; out[3]=(a22*b04-a21*b05-a23*b03)*det;
+    out[4]=(a12*b08-a10*b11-a13*b07)*det; out[5]=(a00*b11-a02*b08+a03*b07)*det;
+    out[6]=(a32*b02-a30*b05-a33*b01)*det; out[7]=(a20*b05-a22*b02+a23*b01)*det;
+    out[8]=(a10*b10-a11*b08+a13*b06)*det; out[9]=(a01*b08-a00*b10-a03*b06)*det;
+    out[10]=(a30*b04-a31*b02+a33*b00)*det; out[11]=(a21*b02-a20*b04-a23*b00)*det;
+    out[12]=(a11*b07-a10*b09-a12*b06)*det; out[13]=(a00*b09-a01*b07+a02*b06)*det;
+    out[14]=(a31*b01-a30*b03-a32*b00)*det; out[15]=(a20*b03-a21*b01+a22*b00)*det;
+    return out;
+  }
+
+  // =========================================================================
+  // Renderer Class
+  // =========================================================================
+  class Renderer {
+    constructor(canvas) {
+      this.canvas = canvas;
+      const gl = canvas.getContext('webgl2', { antialias: true, powerPreference: 'high-performance' });
+      if (!gl) throw new Error('浏览器不支持 WebGL2');
+      this.gl = gl;
+
+      this.shadowProg = compileProgram(gl, SHADOW_VS, SHADOW_FS);
+      this.litProg = compileProgram(gl, LIT_VS, LIT_FS);
+      this.skyProg = compileProgram(gl, SKY_VS, SKY_FS);
+      this.waterProg = compileProgram(gl, WATER_VS, WATER_FS);
+      this.fxProg = compileProgram(gl, FX_VS, FX_FS);
+
+      this.boxMesh = createBoxMesh(gl);
+      this.sphereMesh = createSphereMesh(gl, 10, 14);
+      this.cylMesh = createCylinderMesh(gl, 14);
+      this.meshes = { box: this.boxMesh, sphere: this.sphereMesh, cyl: this.cylMesh };
+      this.oceanMesh = createOceanMesh(gl, 420, 48, -3.8);
+      this.emptyVao = gl.createVertexArray();
+      this._boundVao = null;
+
+      // Sun direction (warm afternoon maritime light casting long dramatic shadows)
+      const sx = 0.56, sy = 0.68, sz = -0.47;
+      const sl = Math.hypot(sx, sy, sz);
+      this.sunDir = [sx / sl, sy / sl, sz / sl];
+      this.sunColor = [1.25, 1.12, 0.94];
+
+      // Shadow Map FBO (2048x2048)
+      this.shadowSize = 2048;
+      this.shadowTex = gl.createTexture();
+      gl.bindTexture(gl.TEXTURE_2D, this.shadowTex);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.DEPTH_COMPONENT24, this.shadowSize, this.shadowSize, 0, gl.DEPTH_COMPONENT, gl.UNSIGNED_INT, null);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+
+      this.shadowFBO = gl.createFramebuffer();
+      gl.bindFramebuffer(gl.FRAMEBUFFER, this.shadowFBO);
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, this.shadowTex, 0);
+      gl.drawBuffers([gl.NONE]);
+      gl.readBuffer(gl.NONE);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+
+      // Light VP matrix covering the entire Transport Ship
+      const lightProj = M.ortho(M.mat4(), -38, 38, -38, 38, 1, 130);
+      const lightView = M.lookAt(M.mat4(), [this.sunDir[0] * 55, this.sunDir[1] * 55, this.sunDir[2] * 55], [0, 1, 0], [0, 1, 0]);
+      this.lightVP = M.multiply(M.mat4(), lightProj, lightView);
+
+      // Cache uniform locations
+      this.uShadow = {
+        uLightVP: gl.getUniformLocation(this.shadowProg, 'uLightVP'),
+        uModel: gl.getUniformLocation(this.shadowProg, 'uModel'),
+      };
+      this.uLit = {
+        uVP: gl.getUniformLocation(this.litProg, 'uVP'),
+        uModel: gl.getUniformLocation(this.litProg, 'uModel'),
+        uLightVP: gl.getUniformLocation(this.litProg, 'uLightVP'),
+        uUVScale: gl.getUniformLocation(this.litProg, 'uUVScale'),
+        uTex: gl.getUniformLocation(this.litProg, 'uTex'),
+        uShadowMap: gl.getUniformLocation(this.litProg, 'uShadowMap'),
+        uColor: gl.getUniformLocation(this.litProg, 'uColor'),
+        uCamPos: gl.getUniformLocation(this.litProg, 'uCamPos'),
+        uSunDir: gl.getUniformLocation(this.litProg, 'uSunDir'),
+        uSunColor: gl.getUniformLocation(this.litProg, 'uSunColor'),
+        uRoughness: gl.getUniformLocation(this.litProg, 'uRoughness'),
+        uMetallic: gl.getUniformLocation(this.litProg, 'uMetallic'),
+        uEmissive: gl.getUniformLocation(this.litProg, 'uEmissive'),
+        uUseShadow: gl.getUniformLocation(this.litProg, 'uUseShadow'),
+        uFogDensity: gl.getUniformLocation(this.litProg, 'uFogDensity'),
+        uPointPos: gl.getUniformLocation(this.litProg, 'uPointPos'),
+        uPointColor: gl.getUniformLocation(this.litProg, 'uPointColor'),
+        uPointIntensity: gl.getUniformLocation(this.litProg, 'uPointIntensity'),
+      };
+      this.uSky = {
+        uInvVP: gl.getUniformLocation(this.skyProg, 'uInvVP'),
+        uSunDir: gl.getUniformLocation(this.skyProg, 'uSunDir'),
+        uTime: gl.getUniformLocation(this.skyProg, 'uTime'),
+      };
+      this.uWater = {
+        uVP: gl.getUniformLocation(this.waterProg, 'uVP'),
+        uCamPos: gl.getUniformLocation(this.waterProg, 'uCamPos'),
+        uSunDir: gl.getUniformLocation(this.waterProg, 'uSunDir'),
+        uTime: gl.getUniformLocation(this.waterProg, 'uTime'),
+      };
+      this.uFX = {
+        uVP: gl.getUniformLocation(this.fxProg, 'uVP'),
+        uModel: gl.getUniformLocation(this.fxProg, 'uModel'),
+        uColor: gl.getUniformLocation(this.fxProg, 'uColor'),
+      };
+
+      this.textures = {};
+      this.materials = {};
+      this.projMat = M.mat4();
+      this.viewMat = M.mat4();
+      this.vpMat = M.mat4();
+      this.invVpMat = M.mat4();
+      this.tmpMat = M.mat4();
+      this.muzzleLight = { pos: [0, 0, 0], color: [1.0, 0.72, 0.32], intensity: 0 };
+
+      gl.enable(gl.DEPTH_TEST);
+      gl.enable(gl.CULL_FACE);
+      gl.cullFace(gl.BACK);
+    }
+
+    resize() {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const w = Math.floor(this.canvas.clientWidth * dpr);
+      const h = Math.floor(this.canvas.clientHeight * dpr);
+      if (this.canvas.width !== w || this.canvas.height !== h) {
+        this.canvas.width = w;
+        this.canvas.height = h;
+      }
+    }
+
+    uploadTexture(name, canvasEl, matProps) {
+      const gl = this.gl;
+      const tex = gl.createTexture();
+      gl.bindTexture(gl.TEXTURE_2D, tex);
+      gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, canvasEl);
+      gl.generateMipmap(gl.TEXTURE_2D);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.REPEAT);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      // Enable anisotropic filtering if available for crisp angled ship decks
+      const aniso = gl.getExtension('EXT_texture_filter_anisotropic');
+      if (aniso) {
+        const maxAniso = gl.getParameter(aniso.MAX_TEXTURE_MAX_ANISOTROPY_EXT);
+        gl.texParameterf(gl.TEXTURE_2D, aniso.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(8, maxAniso));
+      }
+      this.textures[name] = tex;
+      this.materials[name] = Object.assign({ roughness: 0.55, metallic: 0.15, emissive: 0 }, matProps || {});
+    }
+
+    _bindMesh(shape) {
+      const mesh = this.meshes[shape] || this.boxMesh;
+      if (this._boundVao !== mesh.vao) {
+        this.gl.bindVertexArray(mesh.vao);
+        this._boundVao = mesh.vao;
+      }
+      return mesh;
+    }
+
+    beginShadowPass() {
+      const gl = this.gl;
+      gl.bindFramebuffer(gl.FRAMEBUFFER, this.shadowFBO);
+      gl.viewport(0, 0, this.shadowSize, this.shadowSize);
+      gl.clear(gl.DEPTH_BUFFER_BIT);
+      gl.useProgram(this.shadowProg);
+      gl.uniformMatrix4fv(this.uShadow.uLightVP, false, this.lightVP);
+      this._boundVao = null;
+      this._bindMesh('box');
+      gl.cullFace(gl.FRONT); // Reduces shadow acne
+    }
+
+    drawShadowBox(modelMat, shape) {
+      const gl = this.gl;
+      const mesh = this._bindMesh(shape || 'box');
+      gl.uniformMatrix4fv(this.uShadow.uModel, false, modelMat);
+      gl.drawElements(gl.TRIANGLES, mesh.count, gl.UNSIGNED_SHORT, 0);
+    }
+
+    endShadowPass() {
+      const gl = this.gl;
+      gl.cullFace(gl.BACK);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    }
+
+    beginMainPass(camPos, camYaw, camPitch, fovDeg, timeSec) {
+      const gl = this.gl;
+      this.resize();
+      gl.viewport(0, 0, this.canvas.width, this.canvas.height);
+      gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+
+      const aspect = this.canvas.width / Math.max(1, this.canvas.height);
+      M.perspective(this.projMat, (fovDeg * Math.PI) / 180, aspect, 0.08, 360);
+
+      const lookX = camPos[0] + Math.sin(camYaw) * Math.cos(camPitch);
+      const lookY = camPos[1] + Math.sin(camPitch);
+      const lookZ = camPos[2] + Math.cos(camYaw) * Math.cos(camPitch);
+      M.lookAt(this.viewMat, camPos, [lookX, lookY, lookZ], [0, 1, 0]);
+      M.multiply(this.vpMat, this.projMat, this.viewMat);
+
+      // 1. Skybox pass (depth write off)
+      const viewNoTrans = new Float32Array(this.viewMat);
+      viewNoTrans[12] = viewNoTrans[13] = viewNoTrans[14] = 0;
+      const skyVP = M.multiply(M.mat4(), this.projMat, viewNoTrans);
+      invertMat4(this.invVpMat, skyVP);
+
+      gl.depthMask(false);
+      gl.disable(gl.CULL_FACE);
+      gl.useProgram(this.skyProg);
+      gl.uniformMatrix4fv(this.uSky.uInvVP, false, this.invVpMat);
+      gl.uniform3fv(this.uSky.uSunDir, this.sunDir);
+      gl.uniform1f(this.uSky.uTime, timeSec);
+      gl.bindVertexArray(this.emptyVao);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+      gl.depthMask(true);
+      gl.enable(gl.CULL_FACE);
+
+      // 2. Animated Ocean pass
+      gl.useProgram(this.waterProg);
+      gl.uniformMatrix4fv(this.uWater.uVP, false, this.vpMat);
+      gl.uniform3fv(this.uWater.uCamPos, camPos);
+      gl.uniform3fv(this.uWater.uSunDir, this.sunDir);
+      gl.uniform1f(this.uWater.uTime, timeSec);
+      gl.bindVertexArray(this.oceanMesh.vao);
+      gl.drawElements(gl.TRIANGLES, this.oceanMesh.count, gl.UNSIGNED_SHORT, 0);
+
+      // 3. Setup Lit Scene shader
+      gl.useProgram(this.litProg);
+      gl.uniformMatrix4fv(this.uLit.uVP, false, this.vpMat);
+      gl.uniformMatrix4fv(this.uLit.uLightVP, false, this.lightVP);
+      gl.uniform3fv(this.uLit.uCamPos, camPos);
+      gl.uniform3fv(this.uLit.uSunDir, this.sunDir);
+      gl.uniform3fv(this.uLit.uSunColor, this.sunColor);
+      gl.uniform1f(this.uLit.uUseShadow, 1.0);
+      gl.uniform1f(this.uLit.uFogDensity, 0.0082);
+      gl.uniform3fv(this.uLit.uPointPos, this.muzzleLight.pos);
+      gl.uniform3fv(this.uLit.uPointColor, this.muzzleLight.color);
+      gl.uniform1f(this.uLit.uPointIntensity, this.muzzleLight.intensity);
+
+      gl.activeTexture(gl.TEXTURE1);
+      gl.bindTexture(gl.TEXTURE_2D, this.shadowTex);
+      gl.uniform1i(this.uLit.uShadowMap, 1);
+      gl.uniform1i(this.uLit.uTex, 0);
+
+      this._boundVao = null;
+      this._bindMesh('box');
+      this._boundTex = null;
+    }
+
+    drawLitBox(modelMat, matName, color, uvScaleX, uvScaleY, overrideProps, shape) {
+      const gl = this.gl;
+      const mesh = this._bindMesh(shape || 'box');
+      const tex = this.textures[matName] || this.textures.metal_dark;
+      if (this._boundTex !== tex) {
+        gl.activeTexture(gl.TEXTURE0);
+        gl.bindTexture(gl.TEXTURE_2D, tex);
+        this._boundTex = tex;
+      }
+      const mp = this.materials[matName] || { roughness: 0.55, metallic: 0.15, emissive: 0 };
+      gl.uniformMatrix4fv(this.uLit.uModel, false, modelMat);
+      gl.uniform3fv(this.uLit.uColor, color || [1, 1, 1]);
+      gl.uniform2f(this.uLit.uUVScale, uvScaleX || 1, uvScaleY || uvScaleX || 1);
+      gl.uniform1f(this.uLit.uRoughness, overrideProps && overrideProps.roughness !== undefined ? overrideProps.roughness : mp.roughness);
+      gl.uniform1f(this.uLit.uMetallic, overrideProps && overrideProps.metallic !== undefined ? overrideProps.metallic : mp.metallic);
+      gl.uniform1f(this.uLit.uEmissive, overrideProps && overrideProps.emissive !== undefined ? overrideProps.emissive : mp.emissive);
+      gl.drawElements(gl.TRIANGLES, mesh.count, gl.UNSIGNED_SHORT, 0);
+    }
+
+    beginFXPass(alphaBlend) {
+      const gl = this.gl;
+      gl.useProgram(this.fxProg);
+      gl.uniformMatrix4fv(this.uFX.uVP, false, this.vpMat);
+      this._boundVao = null;
+      this._bindMesh('box');
+      gl.enable(gl.BLEND);
+      if (alphaBlend) {
+        gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+      } else {
+        gl.blendFunc(gl.SRC_ALPHA, gl.ONE); // Additive glow for tracers & flashes
+      }
+      gl.depthMask(false);
+    }
+
+    drawFXBox(modelMat, rgba) {
+      const gl = this.gl;
+      gl.uniformMatrix4fv(this.uFX.uModel, false, modelMat);
+      gl.uniform4fv(this.uFX.uColor, rgba);
+      gl.drawElements(gl.TRIANGLES, this.boxMesh.count, gl.UNSIGNED_SHORT, 0);
+    }
+
+    endFXPass() {
+      const gl = this.gl;
+      gl.depthMask(true);
+      gl.disable(gl.BLEND);
+    }
+
+    beginViewmodelPass(camYaw, camPitch, fovDeg) {
+      const gl = this.gl;
+      gl.clear(gl.DEPTH_BUFFER_BIT);
+      const aspect = this.canvas.width / Math.max(1, this.canvas.height);
+      const vmProj = M.perspective(M.mat4(), (fovDeg * Math.PI) / 180, aspect, 0.02, 12);
+      // Camera at origin looking along -Z in viewmodel space
+      const vmView = M.identity(M.mat4());
+      const vmVP = M.multiply(M.mat4(), vmProj, vmView);
+
+      // Rotate sun direction into camera local space so gun lighting matches world sun!
+      const cy = Math.cos(-camYaw), sy = Math.sin(-camYaw);
+      const cp = Math.cos(-camPitch), sp = Math.sin(-camPitch);
+      // World forward is (+sin(yaw), 0, +cos(yaw)), camera looks along -Z in viewmodel space
+      // Compute world basis vectors
+      const fwdX = Math.sin(camYaw) * Math.cos(camPitch);
+      const fwdY = Math.sin(camPitch);
+      const fwdZ = Math.cos(camYaw) * Math.cos(camPitch);
+      const rightX = -Math.cos(camYaw);
+      const rightY = 0;
+      const rightZ = Math.sin(camYaw);
+      const upX = fwdY * rightZ - fwdZ * rightY;
+      const upY = fwdZ * rightX - fwdX * rightZ;
+      const upZ = fwdX * rightY - fwdY * rightX;
+
+      const s = this.sunDir;
+      const localSun = [
+        s[0] * rightX + s[1] * rightY + s[2] * rightZ,
+        s[0] * upX + s[1] * upY + s[2] * upZ,
+        -(s[0] * fwdX + s[1] * fwdY + s[2] * fwdZ),
+      ];
+
+      gl.useProgram(this.litProg);
+      gl.uniformMatrix4fv(this.uLit.uVP, false, vmVP);
+      gl.uniform3f(this.uLit.uCamPos, 0, 0, 0);
+      gl.uniform3fv(this.uLit.uSunDir, localSun);
+      gl.uniform3fv(this.uLit.uSunColor, this.sunColor);
+      gl.uniform1f(this.uLit.uUseShadow, 0.0);
+      gl.uniform1f(this.uLit.uFogDensity, 0.0);
+      // Viewmodel muzzle light right in front of gun barrel
+      gl.uniform3f(this.uLit.uPointPos, 0.15, -0.05, -0.75);
+      gl.uniform3fv(this.uLit.uPointColor, this.muzzleLight.color);
+      gl.uniform1f(this.uLit.uPointIntensity, this.muzzleLight.intensity * 0.65);
+
+      this._boundVao = null;
+      this._bindMesh('box');
+      this._boundTex = null;
+    }
+  }
+
+  root.Renderer = Renderer;
+})(window);
+
+
+/* === js/models.js === */
+(function (root) {
+  'use strict';
+
+  const M = root.Math3D;
+  const _m = M.mat4();
+  const _local = M.mat4();
+
+  function drawPart(renderer, parentMat, tx, ty, tz, rx, ry, rz, sx, sy, sz, matName, color, isShadow, shape) {
+    M.fromTRS(_local, tx, ty, tz, rx, ry, rz, sx, sy, sz);
+    M.multiply(_m, parentMat, _local);
+    if (isShadow) {
+      renderer.drawShadowBox(_m, shape || 'box');
+    } else {
+      renderer.drawLitBox(_m, matName, color || [1, 1, 1], 1, 1, null, shape || 'box');
+    }
+  }
+
+  // =========================================================================
+  // 1. Sculpted Articulated 3D Soldier Model (CT 保卫者 & T 潜伏者)
+  //    Smooth spheres & cylinders, 2-segment knee/elbow articulated limbs,
+  //    FAST helmet + NVG mount + comms headset, MOLLE plate carrier + radio,
+  //    and natural two-handed weapon grip.
+  // =========================================================================
+  function renderCharacter(renderer, p, timeSec, isShadow) {
+    const isCT = p.team === 'CT';
+    const uniformMat = isCT ? 'camo_ct' : 'camo_t';
+    const pantsColor = isCT ? [0.88, 0.92, 0.98] : [0.92, 0.88, 0.80];
+    const vestColor = isCT ? [0.76, 0.84, 0.96] : [0.48, 0.44, 0.38];
+    const gearDark = [0.75, 0.78, 0.82];
+
+    const speed = Math.min(1, p.moveSpeed || 0);
+    const phase = timeSec * 10.2 + (p.animPhase || 0);
+    const stride = Math.sin(phase) * speed;
+    const bounce = Math.abs(Math.cos(phase)) * 0.035 * speed;
+    const breathe = Math.sin(timeSec * 2.6 + (p.animPhase || 0)) * 0.008;
+    const crouchDrop = p.crouch ? 0.34 : 0;
+
+    const rootMat = M.fromTRS(M.mat4(), p.x, p.y, p.z, 0, p.yaw, 0, 1, 1, 1);
+
+    if (!p.alive) {
+      M.translate(rootMat, rootMat, 0, 0.16, 0);
+      M.rotateX(rootMat, rootMat, Math.PI * 0.5);
+    }
+
+    // Helper to draw a seamless capsule-like limb segment (rounded sphere ends + cylinder shaft)
+    const drawCapsuleY = (parent, x, y, z, rx, ry, rz, diam, len, mat, col) => {
+      const m = M.multiply(M.mat4(), parent, M.fromTRS(M.mat4(), x, y, z, rx, ry, rz, 1, 1, 1));
+      drawPart(renderer, m, 0, 0, 0, 0, 0, 0, diam, len, diam, mat, col, isShadow, 'cyl');
+      drawPart(renderer, m, 0,  len * 0.5, 0, 0, 0, 0, diam, diam, diam, mat, col, isShadow, 'sphere');
+      drawPart(renderer, m, 0, -len * 0.5, 0, 0, 0, 0, diam, diam, diam, mat, col, isShadow, 'sphere');
+    };
+
+    // Articulated 2-segment legs (Hip -> Thigh -> Knee Pad -> Shin -> Combat Boot)
+    const drawLeg = (s) => {
+      const hipY = 0.86 - crouchDrop + bounce;
+      const hipSwing = p.crouch ? -0.68 : stride * 0.55 * s;
+      const kneeBend = p.crouch ? 1.15 : Math.max(0.05, -stride * s * 0.62 + 0.10 * speed);
+
+      const hipMat = M.multiply(M.mat4(), rootMat, M.fromTRS(M.mat4(), s * 0.125, hipY, 0, hipSwing, 0, 0, 1, 1, 1));
+      drawCapsuleY(hipMat, 0, -0.20, 0, 0, 0, 0, 0.175, 0.36, uniformMat, pantsColor);
+      if (s > 0 && !isShadow) {
+        drawPart(renderer, hipMat, 0.085, -0.19, 0.02, 0, 0, 0, 0.06, 0.17, 0.11, 'metal_dark', gearDark, false, 'box');
+      }
+
+      const kneeMat = M.multiply(M.mat4(), hipMat, M.fromTRS(M.mat4(), 0, -0.40, 0, kneeBend, 0, 0, 1, 1, 1));
+      // Armored tactical knee pad
+      drawPart(renderer, kneeMat, 0, 0, 0.065, 0, 0, 0, 0.125, 0.135, 0.075, 'metal_dark', vestColor, isShadow, 'sphere');
+      drawCapsuleY(kneeMat, 0, -0.19, 0, 0, 0, 0, 0.142, 0.34, uniformMat, pantsColor);
+
+      // Sculpted tactical combat boot (ankle collar + solid sole + rounded toe box)
+      drawPart(renderer, kneeMat, 0, -0.38, 0.01, 0, 0, 0, 0.15, 0.13, 0.17, 'metal_dark', gearDark, isShadow, 'cyl');
+      drawPart(renderer, kneeMat, 0, -0.42, 0.055, 0, 0, 0, 0.145, 0.095, 0.25, 'metal_dark', [0.58, 0.60, 0.64], isShadow, 'box');
+      drawPart(renderer, kneeMat, 0, -0.415, 0.14, 0, 0, 0, 0.14, 0.09, 0.11, 'metal_dark', [0.58, 0.60, 0.64], isShadow, 'sphere');
+    };
+    drawLeg(-1);
+    drawLeg(1);
+
+    // Pelvis & Tactical Duty Belt
+    const pelvisY = 0.89 - crouchDrop + bounce;
+    drawPart(renderer, rootMat, 0, pelvisY, 0, 0, 0, 0, 0.40, 0.20, 0.25, uniformMat, pantsColor, isShadow, 'sphere');
+    drawPart(renderer, rootMat, 0, pelvisY + 0.055, 0, 0, 0, 0, 0.39, 0.075, 0.25, 'metal_dark', gearDark, isShadow, 'cyl');
+
+    // Sculpted Torso + MOLLE Plate Carrier + Tactical Backpack + Radio Antenna
+    const torsoLean = p.crouch ? 0.18 : 0.04;
+    const torsoMat = M.multiply(M.mat4(), rootMat, M.fromTRS(M.mat4(), 0, pelvisY + 0.07, 0, torsoLean, 0, 0, 1, 1, 1));
+    drawPart(renderer, torsoMat, 0, 0.16, 0, 0, 0, 0, 0.37, 0.30, 0.24, uniformMat, [1, 1, 1], isShadow, 'cyl');
+    drawPart(renderer, torsoMat, 0, 0.35, 0.01, 0, 0, 0, 0.47, 0.32, 0.28, uniformMat, [1, 1, 1], isShadow, 'sphere');
+    // Armored Plate Carrier + tactical shoulder straps
+    drawPart(renderer, torsoMat, 0, 0.29, 0.02, 0, 0, 0, 0.39, 0.36, 0.27, 'metal_dark', vestColor, isShadow, 'box');
+    drawPart(renderer, torsoMat, 0, 0.44, 0.01, 0, 0, 0, 0.42, 0.14, 0.26, 'metal_dark', vestColor, isShadow, 'sphere');
+
+    if (!isShadow) {
+      drawPart(renderer, torsoMat, -0.105, 0.19, 0.165, 0, 0, 0, 0.085, 0.14, 0.06, uniformMat, [0.85, 0.85, 0.88], false, 'box');
+      drawPart(renderer, torsoMat,  0.000, 0.19, 0.165, 0, 0, 0, 0.085, 0.14, 0.06, uniformMat, [0.85, 0.85, 0.88], false, 'box');
+      drawPart(renderer, torsoMat,  0.105, 0.19, 0.165, 0, 0, 0, 0.085, 0.14, 0.06, uniformMat, [0.85, 0.85, 0.88], false, 'box');
+      drawPart(renderer, torsoMat, 0, 0.36, 0.16, 0, 0, 0, 0.14, 0.055, 0.02, isCT ? 'visor_ct' : 'accent_t', [1, 1, 1], false, 'box');
+      drawPart(renderer, torsoMat, 0, 0.29, -0.18, 0, 0, 0, 0.29, 0.36, 0.15, uniformMat, [0.78, 0.80, 0.82], false, 'sphere');
+      drawPart(renderer, torsoMat, -0.13, 0.56, -0.14, -0.15, 0, 0.08, 0.014, 0.32, 0.014, 'metal_dark', [0.5, 0.5, 0.55], false, 'cyl');
+    }
+
+    // Neck (tucked cleanly into collar) & Sculpted Head + Helmet / Tactical Headgear
+    const pitchClamped = Math.max(-0.55, Math.min(0.55, p.pitch || 0));
+    drawPart(renderer, torsoMat, 0, 0.49 + breathe, 0, 0, 0, 0, 0.125, 0.10, 0.125, isCT ? 'metal_dark' : 'skin', [0.95, 0.95, 0.95], isShadow, 'cyl');
+    const headMat = M.multiply(M.mat4(), torsoMat, M.fromTRS(M.mat4(), 0, 0.60 + breathe, 0.01, -pitchClamped * 0.65 - torsoLean * 0.7, 0, 0, 1, 1, 1));
+
+    if (isCT) {
+      drawPart(renderer, headMat, 0, -0.01, 0, 0, 0, 0, 0.22, 0.25, 0.23, 'metal_dark', [0.78, 0.82, 0.90], isShadow, 'sphere');
+      drawPart(renderer, headMat, 0, 0.045, -0.01, 0, 0, 0, 0.27, 0.20, 0.285, 'camo_ct', [0.88, 0.96, 1.12], isShadow, 'sphere');
+      if (!isShadow) {
+        drawPart(renderer, headMat, 0, 0.08, 0.13, -0.25, 0, 0, 0.065, 0.055, 0.04, 'metal_gun', [0.9, 0.95, 1.0], false, 'box');
+        drawPart(renderer, headMat, 0, 0.005, 0.075, 0, 0, 0, 0.215, 0.082, 0.12, 'visor_ct', [1, 1, 1], false, 'sphere');
+        drawPart(renderer, headMat, -0.13, -0.01, -0.01, 0, 0, Math.PI * 0.5, 0.082, 0.055, 0.09, 'metal_dark', [0.55, 0.60, 0.68], false, 'cyl');
+        drawPart(renderer, headMat,  0.13, -0.01, -0.01, 0, 0, Math.PI * 0.5, 0.082, 0.055, 0.09, 'metal_dark', [0.55, 0.60, 0.68], false, 'cyl');
+      }
+    } else {
+      drawPart(renderer, headMat, 0, -0.01, 0, 0, 0, 0, 0.22, 0.255, 0.23, 'skin', [1, 1, 1], isShadow, 'sphere');
+      drawPart(renderer, headMat, 0, -0.05, 0.015, 0, 0, 0, 0.232, 0.15, 0.235, 'metal_dark', [0.55, 0.50, 0.45], isShadow, 'sphere');
+      drawPart(renderer, headMat, 0, 0.055, -0.005, 0, 0, 0, 0.245, 0.11, 0.25, 'accent_t', [1.05, 1.0, 0.95], isShadow, 'sphere');
+      drawPart(renderer, headMat, 0, 0.085, -0.01, 0, 0, 0, 0.232, 0.105, 0.24, 'camo_t', [0.85, 0.78, 0.68], isShadow, 'sphere');
+      if (!isShadow) {
+        drawPart(renderer, headMat, -0.046, 0.012, 0.098, 0, 0, 0, 0.075, 0.055, 0.048, 'metal_dark', [0.32, 0.34, 0.38], false, 'sphere');
+        drawPart(renderer, headMat,  0.046, 0.012, 0.098, 0, 0, 0, 0.075, 0.055, 0.048, 'metal_dark', [0.32, 0.34, 0.38], false, 'sphere');
+      }
+    }
+
+    // Articulated 2-Segment Seamless Capsule Arms + Equipped 3D Weapon
+    const aimMat = M.multiply(M.mat4(), torsoMat, M.fromTRS(M.mat4(), 0, 0.38, 0.04, -pitchClamped - torsoLean, 0, 0, 1, 1, 1));
+    drawPart(renderer, aimMat, -0.25, 0.01, -0.02, 0, 0, 0, 0.17, 0.17, 0.175, uniformMat, [0.95, 0.95, 0.98], isShadow, 'sphere');
+    drawPart(renderer, aimMat,  0.25, 0.01, -0.02, 0, 0, 0, 0.17, 0.17, 0.175, uniformMat, [0.95, 0.95, 0.98], isShadow, 'sphere');
+
+    // Right Arm (seamless capsules)
+    drawCapsuleY(aimMat,  0.25, -0.09, 0.07, 1.05, 0, -0.15, 0.125, 0.24, uniformMat, [0.95, 0.95, 0.95]);
+    drawCapsuleY(aimMat,  0.19, -0.14, 0.30, 1.38, -0.35, 0, 0.105, 0.24, uniformMat, [0.95, 0.95, 0.95]);
+    drawPart(renderer, aimMat,  0.14, -0.10, 0.42, 0, 0, 0, 0.095, 0.090, 0.105, 'metal_dark', [0.60, 0.64, 0.68], isShadow, 'sphere');
+
+    // Left Arm (seamless capsules)
+    drawCapsuleY(aimMat, -0.23, -0.09, 0.10, 1.12, 0.25, 0.15, 0.125, 0.24, uniformMat, [0.95, 0.95, 0.95]);
+    drawCapsuleY(aimMat, -0.03, -0.13, 0.38, 1.42, 0.78, 0, 0.105, 0.30, uniformMat, [0.95, 0.95, 0.95]);
+    drawPart(renderer, aimMat,  0.12, -0.09, 0.55, 0, 0, 0, 0.095, 0.088, 0.105, 'metal_dark', [0.60, 0.64, 0.68], isShadow, 'sphere');
+
+    // 3D World Weapon
+    const wId = p.weapon || 'm4a1';
+    if (wId === 'knife') {
+      drawPart(renderer, aimMat, 0.16, -0.08, 0.52, 0, 0, 0, 0.024, 0.045, 0.28, 'metal_chrome', [1, 1, 1], isShadow, 'box');
+    } else if (wId === 'deagle') {
+      drawPart(renderer, aimMat, 0.14, -0.06, 0.50, 0, 0, 0, 0.048, 0.075, 0.28, 'metal_chrome', [1, 1, 1], isShadow, 'box');
+      drawPart(renderer, aimMat, 0.14, -0.12, 0.42, -0.2, 0, 0, 0.042, 0.11, 0.065, 'metal_dark', [1, 1, 1], isShadow, 'box');
+    } else if (wId === 'awp') {
+      drawPart(renderer, aimMat, 0.13, -0.06, 0.54, 0, 0, 0, 0.065, 0.10, 0.88, 'awp_olive', [1, 1, 1], isShadow, 'box');
+      drawPart(renderer, aimMat, 0.13, -0.03, 1.06, Math.PI * 0.5, 0, 0, 0.036, 0.48, 0.036, 'metal_dark', [1, 1, 1], isShadow, 'cyl');
+      drawPart(renderer, aimMat, 0.13,  0.04, 0.54, Math.PI * 0.5, 0, 0, 0.056, 0.36, 0.056, 'metal_dark', [1, 1, 1], isShadow, 'cyl');
+    } else if (wId === 'ak47') {
+      drawPart(renderer, aimMat, 0.13, -0.06, 0.48, 0, 0, 0, 0.060, 0.095, 0.58, 'metal_gun', [1, 1, 1], isShadow, 'box');
+      drawPart(renderer, aimMat, 0.13, -0.06, 0.14, 0, 0, 0, 0.052, 0.10, 0.26, 'wood_ak', [1, 1, 1], isShadow, 'box');
+      drawPart(renderer, aimMat, 0.13, -0.06, 0.64, 0, 0, 0, 0.064, 0.075, 0.22, 'wood_ak', [1, 1, 1], isShadow, 'box');
+      drawPart(renderer, aimMat, 0.13, -0.17, 0.52, 0.25, 0, 0, 0.042, 0.21, 0.075, 'metal_dark', [1, 1, 1], isShadow, 'box');
+      drawPart(renderer, aimMat, 0.13, -0.04, 0.90, Math.PI * 0.5, 0, 0, 0.030, 0.32, 0.030, 'metal_dark', [1, 1, 1], isShadow, 'cyl');
+    } else {
+      drawPart(renderer, aimMat, 0.13, -0.06, 0.48, 0, 0, 0, 0.062, 0.095, 0.62, 'metal_dark', [1, 1, 1], isShadow, 'box');
+      drawPart(renderer, aimMat, 0.13, -0.16, 0.52, 0.12, 0, 0, 0.040, 0.19, 0.070, 'metal_gun', [1, 1, 1], isShadow, 'box');
+      drawPart(renderer, aimMat, 0.13, -0.04, 0.94, Math.PI * 0.5, 0, 0, 0.044, 0.34, 0.044, 'metal_dark', [0.8, 0.82, 0.86], isShadow, 'cyl');
+    }
+  }
+
+  // =========================================================================
+  // 2. Detailed 3D First-Person Viewmodel Weapons (with Round Barrels & Hands)
+  // =========================================================================
+  function renderViewmodel(renderer, weaponId, state) {
+    const bobX = Math.cos(state.bobPhase) * 0.014 * state.moveAmt;
+    const bobY = Math.abs(Math.sin(state.bobPhase)) * -0.016 * state.moveAmt;
+    const swayX = state.swayX || 0;
+    const swayY = state.swayY || 0;
+    const recoilZ = (state.recoil || 0) * 0.075;
+    const recoilPitch = (state.recoil || 0) * 0.18;
+
+    let reloadY = 0, reloadRoll = 0, reloadPitch = 0;
+    if (state.reloading) {
+      const p = state.reloadProgress || 0;
+      const curve = Math.sin(p * Math.PI);
+      reloadY = -0.16 * curve;
+      reloadRoll = 0.42 * curve;
+      reloadPitch = 0.22 * curve;
+    }
+
+    let slashYaw = 0, slashZ = 0, slashX = 0;
+    if (weaponId === 'knife' && state.recoil > 0.01) {
+      const s = state.recoil;
+      slashYaw = s * 0.95;
+      slashZ = -s * 0.22;
+      slashX = -s * 0.18;
+    }
+
+    const adsT = state.adsAmt || 0;
+    const defaultX = weaponId === 'deagle' ? 0.20 : weaponId === 'knife' ? 0.22 : 0.22;
+    const defaultY = weaponId === 'deagle' ? -0.21 : -0.22;
+    const defaultZ = weaponId === 'awp' ? -0.46 : -0.44;
+
+    const baseX = (defaultX * (1 - adsT)) + bobX * (1 - adsT * 0.7) + swayX * (1 - adsT * 0.6) + slashX;
+    const baseY = (defaultY + adsT * 0.125) + bobY * (1 - adsT * 0.7) + swayY * (1 - adsT * 0.6) + reloadY;
+    const baseZ = (defaultZ + adsT * 0.08) + recoilZ + slashZ;
+
+    const rootMat = M.fromTRS(M.mat4(), baseX, baseY, baseZ, recoilPitch + reloadPitch, slashYaw, reloadRoll, 1, 1, 1);
+    const sleeveMat = state.team === 'CT' ? 'camo_ct' : 'camo_t';
+    const d = (tx, ty, tz, rx, ry, rz, sx, sy, sz, mat, col, shape) =>
+      drawPart(renderer, rootMat, tx, ty, tz, rx, ry, rz, sx, sy, sz, mat, col, false, shape || 'box');
+
+    if (weaponId === 'm4a1') {
+      d(0, 0.01, 0.0, 0, 0, 0, 0.068, 0.095, 0.34, 'metal_dark', [0.95, 0.98, 1.0]);
+      d(0, 0.064, -0.05, 0, 0, 0, 0.036, 0.016, 0.44, 'metal_gun', [1, 1, 1]);
+      // Holographic Reflex Sight + Glowing Red Dot
+      d(0, 0.095, 0.02, 0, 0, 0, 0.046, 0.014, 0.085, 'metal_dark', [0.9, 0.9, 0.95]);
+      d(-0.021, 0.122, 0.02, 0, 0, 0, 0.008, 0.045, 0.07, 'metal_dark', [0.9, 0.9, 0.95]);
+      d( 0.021, 0.122, 0.02, 0, 0, 0, 0.008, 0.045, 0.07, 'metal_dark', [0.9, 0.9, 0.95]);
+      d(0, 0.145, 0.02, 0, 0, 0, 0.048, 0.008, 0.07, 'metal_dark', [0.9, 0.9, 0.95]);
+      d(0, 0.122, 0.01, 0, 0, 0, 0.006, 0.006, 0.006, 'reticle_glow', [1, 0.25, 0.25], 'sphere');
+      d(0, 0.015, -0.30, 0, 0, 0, 0.060, 0.066, 0.28, 'metal_dark', [0.85, 0.88, 0.92]);
+      // Round Barrel & Matte Cylindrical Suppressor
+      d(0, 0.022, -0.50, Math.PI * 0.5, 0, 0, 0.026, 0.16, 0.026, 'metal_gun', [1, 1, 1], 'cyl');
+      d(0, 0.022, -0.68, Math.PI * 0.5, 0, 0, 0.044, 0.25, 0.044, 'metal_dark', [0.75, 0.78, 0.84], 'cyl');
+      const magDrop = state.reloading ? -0.10 * Math.sin((state.reloadProgress || 0) * Math.PI) : 0;
+      d(0, -0.11 + magDrop, -0.07, 0.14, 0, 0, 0.038, 0.17, 0.072, 'metal_gun', [0.9, 0.92, 0.95]);
+      d(0, -0.09, 0.11, -0.32, 0, 0, 0.042, 0.13, 0.062, 'metal_dark', [0.8, 0.8, 0.85]);
+      d(0, 0.015, 0.26, Math.PI * 0.5, 0, 0, 0.044, 0.22, 0.044, 'metal_gun', [0.9, 0.9, 0.95], 'cyl');
+      d(0, -0.01, 0.34, 0, 0, 0, 0.052, 0.11, 0.09, 'metal_dark', [0.85, 0.85, 0.9]);
+      // Smooth Gloved Hands & Forearms
+      d(0.01, -0.10, 0.13, -0.2, 0, 0, 0.074, 0.078, 0.105, 'metal_dark', [0.65, 0.68, 0.72], 'sphere');
+      d(0.04, -0.15, 0.32, Math.PI * 0.5 + 0.15, -0.12, 0, 0.088, 0.32, 0.092, sleeveMat, [1, 1, 1], 'cyl');
+      d(-0.04, -0.05, -0.26, 0.05, 0.35, 0, 0.078, 0.070, 0.105, 'metal_dark', [0.65, 0.68, 0.72], 'sphere');
+      d(-0.18, -0.14, -0.06, Math.PI * 0.5 + 0.22, 0.55, 0, 0.086, 0.34, 0.088, sleeveMat, [1, 1, 1], 'cyl');
+
+    } else if (weaponId === 'ak47') {
+      d(0, 0.01, 0.0, 0, 0, 0, 0.064, 0.088, 0.34, 'metal_gun', [0.88, 0.90, 0.94]);
+      d(0, 0.052, 0.01, 0, 0, 0, 0.052, 0.022, 0.30, 'metal_dark', [0.9, 0.9, 0.95]);
+      d(0, 0.068, -0.14, 0, 0, 0, 0.032, 0.024, 0.05, 'metal_dark', [1, 1, 1]);
+      d(0, 0.005, -0.28, 0, 0, 0, 0.062, 0.064, 0.24, 'wood_ak', [1.1, 1.0, 0.95]);
+      d(0, 0.042, -0.34, Math.PI * 0.5, 0, 0, 0.024, 0.24, 0.024, 'metal_gun', [1, 1, 1], 'cyl');
+      d(0, 0.012, -0.52, Math.PI * 0.5, 0, 0, 0.026, 0.32, 0.026, 'metal_dark', [0.9, 0.92, 0.95], 'cyl');
+      d(0, 0.052, -0.62, 0, 0, 0, 0.014, 0.064, 0.024, 'metal_dark', [1, 1, 1]);
+      const magDrop = state.reloading ? -0.11 * Math.sin((state.reloadProgress || 0) * Math.PI) : 0;
+      d(0, -0.095 + magDrop, -0.09, 0.22, 0, 0, 0.038, 0.14, 0.075, 'metal_dark', [0.85, 0.80, 0.78]);
+      d(0, -0.185 + magDrop, -0.13, 0.42, 0, 0, 0.036, 0.12, 0.070, 'metal_dark', [0.85, 0.80, 0.78]);
+      d(0, -0.09, 0.11, -0.35, 0, 0, 0.042, 0.13, 0.060, 'wood_ak', [1, 1, 1]);
+      d(0, -0.015, 0.28, -0.08, 0, 0, 0.054, 0.10, 0.26, 'wood_ak', [1.05, 1.0, 0.95]);
+      d(0.01, -0.10, 0.13, -0.2, 0, 0, 0.074, 0.078, 0.105, 'metal_dark', [0.65, 0.65, 0.68], 'sphere');
+      d(0.04, -0.15, 0.32, Math.PI * 0.5 + 0.15, -0.12, 0, 0.088, 0.32, 0.092, sleeveMat, [1, 1, 1], 'cyl');
+      d(-0.04, -0.05, -0.26, 0.05, 0.35, 0, 0.078, 0.070, 0.105, 'metal_dark', [0.65, 0.65, 0.68], 'sphere');
+      d(-0.18, -0.14, -0.06, Math.PI * 0.5 + 0.22, 0.55, 0, 0.086, 0.34, 0.088, sleeveMat, [1, 1, 1], 'cyl');
+
+    } else if (weaponId === 'awp') {
+      d(0, -0.01, -0.04, 0, 0, 0, 0.068, 0.096, 0.56, 'awp_olive', [1.05, 1.05, 1.0]);
+      d(0, -0.02, 0.30, 0, 0, 0, 0.060, 0.11, 0.22, 'awp_olive', [1.0, 1.0, 0.95]);
+      d(0, 0.028, -0.58, Math.PI * 0.5, 0, 0, 0.032, 0.56, 0.032, 'metal_dark', [0.85, 0.88, 0.92], 'cyl');
+      d(0, 0.028, -0.88, 0, 0, 0, 0.046, 0.040, 0.08, 'metal_gun', [1, 1, 1]);
+      d(0, 0.078, -0.04, 0, 0, 0, 0.022, 0.042, 0.025, 'metal_dark', [1, 1, 1]);
+      d(0, 0.078, -0.18, 0, 0, 0, 0.022, 0.042, 0.025, 'metal_dark', [1, 1, 1]);
+      // Round Telescopic Sniper Scope Tube & Lens Bells
+      d(0, 0.105, -0.11, Math.PI * 0.5, 0, 0, 0.048, 0.34, 0.048, 'metal_dark', [0.85, 0.88, 0.92], 'cyl');
+      d(0, 0.105, -0.29, Math.PI * 0.5, 0, 0, 0.064, 0.09, 0.064, 'metal_gun', [0.95, 0.98, 1.0], 'cyl');
+      d(0, 0.105,  0.07, Math.PI * 0.5, 0, 0, 0.056, 0.07, 0.056, 'metal_gun', [0.95, 0.98, 1.0], 'cyl');
+      d(0.055, 0.03, 0.06, 0, 0, -0.4, 0.06, 0.016, 0.016, 'metal_chrome', [1, 1, 1]);
+      const magDrop = state.reloading ? -0.10 * Math.sin((state.reloadProgress || 0) * Math.PI) : 0;
+      d(0, -0.09 + magDrop, -0.12, 0, 0, 0, 0.042, 0.11, 0.09, 'metal_dark', [0.8, 0.8, 0.85]);
+      d(0.01, -0.09, 0.14, -0.2, 0, 0, 0.074, 0.078, 0.105, 'metal_dark', [0.65, 0.68, 0.72], 'sphere');
+      d(0.04, -0.15, 0.34, Math.PI * 0.5 + 0.15, -0.12, 0, 0.088, 0.32, 0.092, sleeveMat, [1, 1, 1], 'cyl');
+      d(-0.04, -0.06, -0.28, 0.05, 0.35, 0, 0.078, 0.070, 0.105, 'metal_dark', [0.65, 0.68, 0.72], 'sphere');
+      d(-0.18, -0.15, -0.06, Math.PI * 0.5 + 0.22, 0.55, 0, 0.086, 0.34, 0.088, sleeveMat, [1, 1, 1], 'cyl');
+
+    } else if (weaponId === 'deagle') {
+      const slideKick = (state.recoil || 0) * 0.055;
+      d(0, 0.04, -0.08 + slideKick, 0, 0, 0, 0.048, 0.056, 0.29, 'metal_chrome', [1.05, 1.05, 1.08]);
+      d(0, 0.048, -0.24, 0, 0, 0, 0.042, 0.046, 0.10, 'metal_gun', [0.95, 0.98, 1.0]);
+      d(0, 0.008, -0.08, 0, 0, 0, 0.044, 0.028, 0.28, 'metal_dark', [0.9, 0.92, 0.95]);
+      d(0, 0.076, -0.27, 0, 0, 0, 0.010, 0.016, 0.016, 'metal_dark', [1, 1, 1]);
+      d(-0.016, 0.074, 0.04 + slideKick, 0, 0, 0, 0.010, 0.014, 0.014, 'metal_dark', [1, 1, 1]);
+      d( 0.016, 0.074, 0.04 + slideKick, 0, 0, 0, 0.010, 0.014, 0.014, 'metal_dark', [1, 1, 1]);
+      d(0, -0.068, 0.02, -0.28, 0, 0, 0.044, 0.135, 0.072, 'metal_dark', [0.75, 0.78, 0.82]);
+      d(0.0, -0.075, 0.03, -0.22, 0, 0, 0.080, 0.086, 0.105, 'metal_dark', [0.65, 0.68, 0.72], 'sphere');
+      d(0.05, -0.15, 0.22, Math.PI * 0.5 + 0.22, -0.18, 0, 0.086, 0.30, 0.088, sleeveMat, [1, 1, 1], 'cyl');
+      d(-0.07, -0.15, 0.22, Math.PI * 0.5 + 0.22,  0.22, 0, 0.082, 0.28, 0.084, sleeveMat, [1, 1, 1], 'cyl');
+
+    } else if (weaponId === 'he') {
+      // Rounded HE Frag Grenade
+      d(0, 0.02, -0.02, 0.1, 0, -0.1, 0.105, 0.125, 0.105, 'awp_olive', [1.0, 1.05, 0.95], 'sphere');
+      d(0, 0.04, -0.02, 0.1, 0, -0.1, 0.102, 0.022, 0.102, 'hazard', [1.05, 1.0, 0.85], 'cyl');
+      d(0, 0.095, -0.02, 0.1, 0, -0.1, 0.044, 0.042, 0.044, 'metal_gun', [1, 1, 1], 'cyl');
+      d(0.052, 0.045, -0.02, 0.1, 0, -0.22, 0.016, 0.105, 0.024, 'metal_dark', [0.85, 0.88, 0.92]);
+      d(-0.048, 0.095, -0.02, 0, 0, 0, 0.036, 0.036, 0.012, 'metal_chrome', [1.1, 1.1, 1.1], 'sphere');
+      d(0.0, -0.035, 0.01, 0.15, 0, -0.1, 0.092, 0.078, 0.105, 'metal_dark', [0.65, 0.68, 0.72], 'sphere');
+      d(0.05, -0.13, 0.20, Math.PI * 0.5 + 0.25, -0.15, 0, 0.088, 0.30, 0.090, sleeveMat, [1, 1, 1], 'cyl');
+
+    } else if (weaponId === 'smoke') {
+      // Cylindrical Smoke Grenade Canister
+      d(0, 0.02, -0.02, 0.08, 0, -0.08, 0.078, 0.155, 0.078, 'metal_gun', [0.85, 0.92, 0.94], 'cyl');
+      d(0, 0.05, -0.02, 0.08, 0, -0.08, 0.082, 0.028, 0.082, 'visor_ct', [0.95, 1.0, 1.0], 'cyl');
+      d(0, 0.112, -0.02, 0.08, 0, -0.08, 0.044, 0.036, 0.044, 'metal_dark', [0.9, 0.92, 0.95], 'cyl');
+      d(0.045, 0.055, -0.02, 0.08, 0, -0.16, 0.014, 0.115, 0.022, 'metal_dark', [0.85, 0.88, 0.92]);
+      d(-0.042, 0.112, -0.02, 0, 0, 0, 0.034, 0.034, 0.012, 'metal_chrome', [1.1, 1.1, 1.1], 'sphere');
+      d(0.0, -0.04, 0.01, 0.15, 0, -0.1, 0.092, 0.078, 0.105, 'metal_dark', [0.65, 0.68, 0.72], 'sphere');
+      d(0.05, -0.13, 0.20, Math.PI * 0.5 + 0.25, -0.15, 0, 0.088, 0.30, 0.090, sleeveMat, [1, 1, 1], 'cyl');
+
+    } else if (weaponId === 'flash') {
+      // Cylindrical Flashbang Grenade
+      d(0, 0.02, -0.02, 0.08, 0, -0.08, 0.072, 0.150, 0.072, 'metal_chrome', [0.85, 0.88, 0.94], 'cyl');
+      d(0, 0.045, -0.02, 0.08, 0, -0.08, 0.076, 0.028, 0.076, 'container_blue', [1.1, 1.25, 1.4], 'cyl');
+      d(0, -0.02, -0.02, 0.08, 0, -0.08, 0.076, 0.018, 0.076, 'metal_dark', [0.7, 0.72, 0.78], 'cyl');
+      d(0, 0.108, -0.02, 0.08, 0, -0.08, 0.042, 0.036, 0.042, 'metal_dark', [0.9, 0.92, 0.95], 'cyl');
+      d(0.042, 0.055, -0.02, 0.08, 0, -0.16, 0.014, 0.11, 0.022, 'metal_dark', [0.85, 0.88, 0.92]);
+      d(-0.040, 0.108, -0.02, 0, 0, 0, 0.032, 0.032, 0.012, 'metal_chrome', [1.1, 1.1, 1.1], 'sphere');
+      d(0.0, -0.04, 0.01, 0.15, 0, -0.1, 0.092, 0.078, 0.105, 'metal_dark', [0.65, 0.68, 0.72], 'sphere');
+      d(0.05, -0.13, 0.20, Math.PI * 0.5 + 0.25, -0.15, 0, 0.088, 0.30, 0.090, sleeveMat, [1, 1, 1], 'cyl');
+
+    } else {
+      // Tactical Combat Knife
+      d(0, -0.04, 0.02, 0.35, 0, -0.2, 0.036, 0.044, 0.14, 'metal_dark', [0.7, 0.72, 0.75]);
+      d(0, 0.005, -0.055, 0.35, 0, -0.2, 0.022, 0.082, 0.018, 'metal_gun', [1, 1, 1]);
+      d(0, 0.065, -0.18, 0.35, 0, -0.2, 0.010, 0.048, 0.22, 'metal_chrome', [1.05, 1.08, 1.12]);
+      d(0, 0.105, -0.29, 0.55, 0, -0.2, 0.009, 0.032, 0.07, 'metal_chrome', [1.05, 1.08, 1.12]);
+      d(0.0, -0.045, 0.03, 0.30, 0, -0.2, 0.078, 0.082, 0.105, 'metal_dark', [0.65, 0.68, 0.72], 'sphere');
+      d(0.05, -0.13, 0.20, Math.PI * 0.5 + 0.25, -0.15, 0, 0.088, 0.30, 0.090, sleeveMat, [1, 1, 1], 'cyl');
+    }
+  }
+
+  function renderWorldGrenade(renderer, g, timeSec, isShadow) {
+    const spin = timeSec * 7.5 + (g.phase || 0);
+    const rootMat = M.fromTRS(M.mat4(), g.x, g.y, g.z, spin, spin * 0.7, 0, 1, 1, 1);
+    if (g.kind === 'smoke') {
+      drawPart(renderer, rootMat, 0, 0, 0, 0, 0, 0, 0.12, 0.24, 0.12, 'metal_gun', [0.85, 0.92, 0.96], isShadow, 'cyl');
+      if (!isShadow) drawPart(renderer, rootMat, 0, 0.04, 0, 0, 0, 0, 0.128, 0.045, 0.128, 'visor_ct', [1, 1, 1], false, 'cyl');
+    } else if (g.kind === 'flash') {
+      drawPart(renderer, rootMat, 0, 0, 0, 0, 0, 0, 0.11, 0.22, 0.11, 'metal_chrome', [0.9, 0.93, 0.98], isShadow, 'cyl');
+      if (!isShadow) drawPart(renderer, rootMat, 0, 0.03, 0, 0, 0, 0, 0.118, 0.042, 0.118, 'container_blue', [1.2, 1.3, 1.5], false, 'cyl');
+    } else {
+      drawPart(renderer, rootMat, 0, 0, 0, 0, 0, 0, 0.16, 0.19, 0.16, 'awp_olive', [1.0, 1.05, 0.95], isShadow, 'sphere');
+      if (!isShadow) drawPart(renderer, rootMat, 0, 0.03, 0, 0, 0, 0, 0.158, 0.036, 0.158, 'hazard', [1.05, 1.0, 0.85], false, 'cyl');
+    }
+  }
+
+  root.ProceduralModels = {
+    renderCharacter,
+    renderViewmodel,
+    renderWorldGrenade,
+  };
+})(window);
+
+</script>
+  <script>
+    (function () {
+      'use strict';
+      const M = window.Math3D;
+      const canvas = document.getElementById('viewCanvas');
+      const renderer = new window.Renderer(canvas);
+      window.ProceduralTextures.buildAllTextures(renderer);
+
+      // Build a clean Transport Ship deck showcase platform + backdrop containers
+      const sceneBoxes = [
+        { m: M.fromTRS(M.mat4(), 0, -0.5, 0, 0, 0, 0, 14, 1.0, 14), mat: 'deck_steel', uv: 4, shadow: false },
+        { m: M.fromTRS(M.mat4(), -4.8, 1.4, -4.6, 0, 0.25, 0, 2.7, 2.8, 5.8), mat: 'container_blue', uv: 1, shadow: true },
+        { m: M.fromTRS(M.mat4(),  4.8, 1.4, -4.8, 0, -0.22, 0, 2.7, 2.8, 5.8), mat: 'container_red', uv: 1, shadow: true },
+        { m: M.fromTRS(M.mat4(),  0.0, 0.65, -4.8, 0, 0.1, 0, 1.3, 1.3, 1.3), mat: 'crate_wood', uv: 1, shadow: true },
+        { m: M.fromTRS(M.mat4(), -1.5, 0.55, -5.2, 0, -0.15, 0, 1.1, 1.1, 1.1), mat: 'crate_wood', uv: 1, shadow: true },
+      ];
+
+      let pose = 'idle';
+      let weapon = 'm4a1';
+      let autoSpin = true;
+      let camAngle = 0.0;
+      let camPitch = -0.16;
+      let camDist = 3.6;
+      let dragging = false;
+      let lastX = 0, lastY = 0;
+
+      document.querySelectorAll('#poseBtns button').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('#poseBtns button').forEach((b) => b.classList.remove('active'));
+          btn.classList.add('active');
+          pose = btn.dataset.pose;
+        });
+      });
+
+      document.querySelectorAll('#weaponBtns button').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('#weaponBtns button').forEach((b) => b.classList.remove('active'));
+          btn.classList.add('active');
+          weapon = btn.dataset.w;
+        });
+      });
+
+      const btnSpin = document.getElementById('btnSpin');
+      btnSpin.addEventListener('click', () => {
+        autoSpin = !autoSpin;
+        btnSpin.classList.toggle('active', autoSpin);
+        btnSpin.textContent = `自动缓慢旋转: ${autoSpin ? '开' : '关'}`;
+      });
+
+      document.getElementById('btnReset').addEventListener('click', () => {
+        camAngle = 0; camPitch = -0.16; camDist = 3.6;
+      });
+
+      canvas.addEventListener('mousedown', (e) => { dragging = true; lastX = e.clientX; lastY = e.clientY; });
+      window.addEventListener('mouseup', () => { dragging = false; });
+      window.addEventListener('mousemove', (e) => {
+        if (!dragging) return;
+        camAngle -= (e.clientX - lastX) * 0.008;
+        camPitch = M.clamp(camPitch - (e.clientY - lastY) * 0.006, -0.75, 0.35);
+        lastX = e.clientX; lastY = e.clientY;
+      });
+      canvas.addEventListener('wheel', (e) => {
+        camDist = M.clamp(camDist + e.deltaY * 0.003, 1.8, 7.5);
+      }, { passive: true });
+
+      const ctModel = { team: 'CT', x: -0.95, y: 0, z: 0, yaw: 0.18, pitch: 0.04, crouch: false, alive: true, weapon: 'm4a1', moveSpeed: 0, animPhase: 0 };
+      const tModel  = { team: 'T',  x:  0.95, y: 0, z: 0, yaw: -0.18, pitch: 0.04, crouch: false, alive: true, weapon: 'ak47', moveSpeed: 0, animPhase: 1.5 };
+
+      function frame(now) {
+        requestAnimationFrame(frame);
+        const t = now * 0.001;
+        if (autoSpin && !dragging) camAngle += 0.0045;
+
+        ctModel.weapon = weapon;
+        tModel.weapon = weapon;
+        ctModel.crouch = tModel.crouch = (pose === 'crouch');
+        ctModel.moveSpeed = tModel.moveSpeed = (pose === 'run' ? 1.0 : 0.0);
+
+        // 1. Shadow Pass
+        renderer.beginShadowPass();
+        for (const b of sceneBoxes) if (b.shadow) renderer.drawShadowBox(b.m);
+        window.ProceduralModels.renderCharacter(renderer, ctModel, t, true);
+        window.ProceduralModels.renderCharacter(renderer, tModel, t, true);
+        renderer.endShadowPass();
+
+        // 2. Orbit Camera looking at center (0, 1.05, 0)
+        const targetY = pose === 'crouch' ? 0.85 : 1.08;
+        const cx = Math.sin(camAngle) * Math.cos(-camPitch) * camDist;
+        const cy = targetY + Math.sin(-camPitch) * camDist;
+        const cz = Math.cos(camAngle) * Math.cos(-camPitch) * camDist;
+        const yaw = Math.atan2(-cx, -cz);
+        const pitch = Math.atan2(targetY - cy, Math.hypot(cx, cz));
+
+        renderer.beginMainPass([cx, cy, cz], yaw, pitch, 50, t);
+        for (const b of sceneBoxes) {
+          renderer.drawLitBox(b.m, b.mat, [1, 1, 1], b.uv, b.uv);
+        }
+        window.ProceduralModels.renderCharacter(renderer, ctModel, t, false);
+        window.ProceduralModels.renderCharacter(renderer, tModel, t, false);
+      }
+
+      requestAnimationFrame(frame);
+    })();
+  </script>
+</body>
+</html>

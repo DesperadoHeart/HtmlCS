@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>HTML CS - 3D 人物与枪械模型预览台</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+    html, body {
+      width: 100%; height: 100%; overflow: hidden;
+      background: #0d1620;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+      color: #eef4fa;
+    }
+    #viewCanvas { width: 100%; height: 100%; display: block; cursor: grab; }
+    #viewCanvas:active { cursor: grabbing; }
+
+    .panel {
+      position: fixed;
+      top: 16px; left: 16px;
+      width: 280px;
+      padding: 16px 18px;
+      border-radius: 12px;
+      background: rgba(12, 20, 30, 0.82);
+      backdrop-filter: blur(12px);
+      border: 1px solid rgba(130, 175, 220, 0.25);
+      box-shadow: 0 12px 36px rgba(0,0,0,0.45);
+    }
+    .badge { font-size: 10.5px; letter-spacing: 1.5px; color: #63b3ed; font-weight: 700; margin-bottom: 4px; }
+    h1 { font-size: 19px; font-weight: 800; margin-bottom: 4px; }
+    .sub { font-size: 12px; color: #9fb3c8; margin-bottom: 14px; }
+    .group-label { font-size: 11.5px; color: #8fb2d1; font-weight: 700; margin: 10px 0 6px; }
+    .btn-row { display: flex; flex-wrap: wrap; gap: 6px; }
+    button {
+      flex: 1 1 auto;
+      padding: 7px 10px;
+      border-radius: 7px;
+      border: 1px solid rgba(150, 185, 220, 0.22);
+      background: rgba(24, 38, 54, 0.78);
+      color: #cfe0f0;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.14s;
+    }
+    button:hover { background: rgba(42, 66, 92, 0.9); color: #fff; }
+    button.active {
+      border-color: #f6ad55;
+      background: rgba(246, 173, 85, 0.25);
+      color: #fff;
+    }
+    .back-link {
+      display: block;
+      margin-top: 14px;
+      text-align: center;
+      padding: 9px;
+      border-radius: 8px;
+      background: linear-gradient(135deg, #e07a24, #d94c26);
+      color: #fff;
+      text-decoration: none;
+      font-size: 13px;
+      font-weight: 800;
+    }
+    .tags {
+      position: fixed;
+      bottom: 20px; left: 50%;
+      transform: translateX(-50%);
+      display: flex; gap: 220px;
+      pointer-events: none;
+    }
+    .tag {
+      padding: 6px 16px;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 800;
+      background: rgba(10, 18, 28, 0.78);
+      border: 1px solid rgba(255,255,255,0.16);
+    }
+    .tag.ct { color: #63b3ed; border-color: rgba(99, 179, 237, 0.5); }
+    .tag.t  { color: #f68755; border-color: rgba(246, 135, 85, 0.5); }
+    .hint {
+      position: fixed;
+      top: 16px; right: 16px;
+      padding: 8px 14px;
+      border-radius: 8px;
+      background: rgba(10, 18, 28, 0.72);
+      font-size: 12px;
+      color: #b7cde0;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="viewCanvas"></canvas>
+
+  <div class="panel">
+    <div class="badge">PROCEDURAL 3D MODEL VIEWER</div>
+    <h1>运输船 · 人物模型预览</h1>
+    <div class="sub">左：保卫者 CT &nbsp;|&nbsp; 右：潜伏者 T</div>
+
+    <div class="group-label">动作姿态</div>
+    <div class="btn-row" id="poseBtns">
+      <button data-pose="idle" class="active">站立戒备</button>
+      <button data-pose="run">战术奔跑</button>
+      <button data-pose="crouch">下蹲瞄准</button>
+    </div>
+
+    <div class="group-label">手持武器</div>
+    <div class="btn-row" id="weaponBtns">
+      <button data-w="m4a1" class="active">M4A1-S</button>
+      <button data-w="ak47">AK-47</button>
+      <button data-w="awp">AWP</button>
+      <button data-w="deagle">沙鹰</button>
+      <button data-w="knife">军刀</button>
+    </div>
+
+    <div class="group-label">展示台旋转</div>
+    <div class="btn-row">
+      <button id="btnSpin" class="active">自动缓慢旋转: 开</button>
+      <button id="btnReset">重置视角</button>
+    </div>
+
+    <a class="back-link" href="/">进入运输船局域网对战 →</a>
+  </div>
+
+  <div class="hint">鼠标左键拖动 360° 旋转视角 · 滚轮缩放距离</div>
+
+  <div class="tags">
+    <div class="tag ct">CT 保卫者（FAST 头盔 · 青色护目镜）</div>
+    <div class="tag t">T 潜伏者（红橙头带 · 沙漠战术服）</div>
+  </div>
+
+  <script src="js/math.js"></script>
+  <script src="js/textures.js"></script>
+  <script src="js/renderer.js"></script>
+  <script src="js/models.js"></script>
+  <script>
+    (function () {
+      'use strict';
+      const M = window.Math3D;
+      const canvas = document.getElementById('viewCanvas');
+      const renderer = new window.Renderer(canvas);
+      window.ProceduralTextures.buildAllTextures(renderer);
+
+      // Build a clean Transport Ship deck showcase platform + backdrop containers
+      const sceneBoxes = [
+        { m: M.fromTRS(M.mat4(), 0, -0.5, 0, 0, 0, 0, 14, 1.0, 14), mat: 'deck_steel', uv: 4, shadow: false },
+        { m: M.fromTRS(M.mat4(), -4.8, 1.4, -4.6, 0, 0.25, 0, 2.7, 2.8, 5.8), mat: 'container_blue', uv: 1, shadow: true },
+        { m: M.fromTRS(M.mat4(),  4.8, 1.4, -4.8, 0, -0.22, 0, 2.7, 2.8, 5.8), mat: 'container_red', uv: 1, shadow: true },
+        { m: M.fromTRS(M.mat4(),  0.0, 0.65, -4.8, 0, 0.1, 0, 1.3, 1.3, 1.3), mat: 'crate_wood', uv: 1, shadow: true },
+        { m: M.fromTRS(M.mat4(), -1.5, 0.55, -5.2, 0, -0.15, 0, 1.1, 1.1, 1.1), mat: 'crate_wood', uv: 1, shadow: true },
+      ];
+
+      let pose = 'idle';
+      let weapon = 'm4a1';
+      let autoSpin = true;
+      let camAngle = 0.0;
+      let camPitch = -0.16;
+      let camDist = 3.6;
+      let dragging = false;
+      let lastX = 0, lastY = 0;
+
+      document.querySelectorAll('#poseBtns button').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('#poseBtns button').forEach((b) => b.classList.remove('active'));
+          btn.classList.add('active');
+          pose = btn.dataset.pose;
+        });
+      });
+
+      document.querySelectorAll('#weaponBtns button').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('#weaponBtns button').forEach((b) => b.classList.remove('active'));
+          btn.classList.add('active');
+          weapon = btn.dataset.w;
+        });
+      });
+
+      const btnSpin = document.getElementById('btnSpin');
+      btnSpin.addEventListener('click', () => {
+        autoSpin = !autoSpin;
+        btnSpin.classList.toggle('active', autoSpin);
+        btnSpin.textContent = `自动缓慢旋转: ${autoSpin ? '开' : '关'}`;
+      });
+
+      document.getElementById('btnReset').addEventListener('click', () => {
+        camAngle = 0; camPitch = -0.16; camDist = 3.6;
+      });
+
+      canvas.addEventListener('mousedown', (e) => { dragging = true; lastX = e.clientX; lastY = e.clientY; });
+      window.addEventListener('mouseup', () => { dragging = false; });
+      window.addEventListener('mousemove', (e) => {
+        if (!dragging) return;
+        camAngle -= (e.clientX - lastX) * 0.008;
+        camPitch = M.clamp(camPitch - (e.clientY - lastY) * 0.006, -0.75, 0.35);
+        lastX = e.clientX; lastY = e.clientY;
+      });
+      canvas.addEventListener('wheel', (e) => {
+        camDist = M.clamp(camDist + e.deltaY * 0.003, 1.8, 7.5);
+      }, { passive: true });
+
+      const ctModel = { team: 'CT', x: -0.95, y: 0, z: 0, yaw: 0.18, pitch: 0.04, crouch: false, alive: true, weapon: 'm4a1', moveSpeed: 0, animPhase: 0 };
+      const tModel  = { team: 'T',  x:  0.95, y: 0, z: 0, yaw: -0.18, pitch: 0.04, crouch: false, alive: true, weapon: 'ak47', moveSpeed: 0, animPhase: 1.5 };
+
+      function frame(now) {
+        requestAnimationFrame(frame);
+        const t = now * 0.001;
+        if (autoSpin && !dragging) camAngle += 0.0045;
+
+        ctModel.weapon = weapon;
+        tModel.weapon = weapon;
+        ctModel.crouch = tModel.crouch = (pose === 'crouch');
+        ctModel.moveSpeed = tModel.moveSpeed = (pose === 'run' ? 1.0 : 0.0);
+
+        // 1. Shadow Pass
+        renderer.beginShadowPass();
+        for (const b of sceneBoxes) if (b.shadow) renderer.drawShadowBox(b.m);
+        window.ProceduralModels.renderCharacter(renderer, ctModel, t, true);
+        window.ProceduralModels.renderCharacter(renderer, tModel, t, true);
+        renderer.endShadowPass();
+
+        // 2. Orbit Camera looking at center (0, 1.05, 0)
+        const targetY = pose === 'crouch' ? 0.85 : 1.08;
+        const cx = Math.sin(camAngle) * Math.cos(-camPitch) * camDist;
+        const cy = targetY + Math.sin(-camPitch) * camDist;
+        const cz = Math.cos(camAngle) * Math.cos(-camPitch) * camDist;
+        const yaw = Math.atan2(-cx, -cz);
+        const pitch = Math.atan2(targetY - cy, Math.hypot(cx, cz));
+
+        renderer.beginMainPass([cx, cy, cz], yaw, pitch, 50, t);
+        for (const b of sceneBoxes) {
+          renderer.drawLitBox(b.m, b.mat, [1, 1, 1], b.uv, b.uv);
+        }
+        window.ProceduralModels.renderCharacter(renderer, ctModel, t, false);
+        window.ProceduralModels.renderCharacter(renderer, tModel, t, false);
+      }
+
+      requestAnimationFrame(frame);
+    })();
+  </script>
+</body>
+</html>

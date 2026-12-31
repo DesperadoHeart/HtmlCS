@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>HTML CS LAN - 运输船 (Transport Ship)</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <canvas id="gameCanvas"></canvas>
+
+  <!-- Tactical Scope / Optic Overlay (Supports 2x ACOG/Red-Dot & 4x/8x AWP Sniper) -->
+  <div id="scopeOverlay" class="hidden">
+    <svg id="scopeSvg" viewBox="0 0 400 400" preserveAspectRatio="xMidYMid meet"></svg>
+    <div id="scopeZoomBadge">4x</div>
+  </div>
+
+  <!-- Damage, Inside-Smoke & Flashbang Vignettes -->
+  <div id="damageVignette"></div>
+  <div id="smokeVignette"></div>
+  <div id="flashOverlay"></div>
+
+  <!-- In-Game HUD -->
+  <div id="hud" class="hidden">
+    <!-- Top Scoreboard Bar -->
+    <div class="top-bar">
+      <div class="team-score ct">
+        <span class="team-tag">保卫者 CT</span>
+        <span id="scoreCT" class="score-num">0</span>
+      </div>
+      <div class="match-meta">
+        <div class="map-label">运输船 · TDM</div>
+        <div class="win-goal">目标 <span id="winGoal">40</span> 击杀</div>
+      </div>
+      <div class="team-score t">
+        <span id="scoreT" class="score-num">0</span>
+        <span class="team-tag">潜伏者 T</span>
+      </div>
+    </div>
+
+    <!-- Radar Minimap (Top Left) -->
+    <div class="radar-wrap">
+      <canvas id="radarCanvas" width="164" height="164"></canvas>
+      <div class="radar-label">运输船雷达</div>
+    </div>
+
+    <!-- Kill Feed (Top Right) -->
+    <div id="killFeed"></div>
+
+    <!-- Dynamic Crosshair -->
+    <div id="crosshair">
+      <div class="ch-line ch-top"></div>
+      <div class="ch-line ch-bottom"></div>
+      <div class="ch-line ch-left"></div>
+      <div class="ch-line ch-right"></div>
+      <div class="ch-dot"></div>
+    </div>
+
+    <!-- Hitmarker & Directional Damage Arc -->
+    <div id="hitmarker">
+      <span class="hm-a"></span><span class="hm-b"></span>
+      <span class="hm-c"></span><span class="hm-d"></span>
+    </div>
+    <div id="dmgDirArc"></div>
+
+    <!-- Killstreak Banner -->
+    <div id="streakBanner" class="hidden"></div>
+
+    <!-- Center Announcements (Death / Round Over / Reload) -->
+    <div id="centerBanner" class="hidden"></div>
+
+    <!-- Bottom Left: Health & Team -->
+    <div class="hud-bottom-left">
+      <div class="hp-panel">
+        <span class="hp-icon">+</span>
+        <span id="hpValue">100</span>
+        <div class="hp-bar-bg"><div id="hpBar"></div></div>
+      </div>
+      <div class="team-pill" id="myTeamBadge">CT 保卫者</div>
+    </div>
+
+    <!-- Bottom Right: Weapon & Ammo -->
+    <div class="hud-bottom-right">
+      <div class="weapon-slots">
+        <span class="slot active" data-slot="1">1 主武器</span>
+        <span class="slot" data-slot="2">2 沙鹰</span>
+        <span class="slot" data-slot="3">3 军刀</span>
+        <span class="slot" data-slot="4">4 手雷</span>
+        <span class="slot" data-slot="5">5 烟雾弹</span>
+        <span class="slot" data-slot="6">6 闪光弹</span>
+      </div>
+      <div class="ammo-panel">
+        <div id="weaponName">M4A1-S 消音步枪</div>
+        <div class="ammo-counts">
+          <span id="ammoClip">30</span>
+          <span class="ammo-sep">/</span>
+          <span id="ammoReserve">90</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Chat Box (Bottom Left Above HP) -->
+    <div id="chatBox">
+      <div id="chatLog"></div>
+      <input id="chatInput" class="hidden" type="text" maxlength="100" placeholder="按 Enter 发送局域网消息..." />
+    </div>
+
+    <!-- Controls Hint -->
+    <div class="controls-hint">
+      WASD 移动 · 空格 跳 · C 蹲 · R 换弹 · 1-3 枪刀 · 4 手雷 · 5 烟雾 · 6 闪光(左远抛/右近抛) · 右键 倍镜 · Tab 战绩 · B 换枪
+    </div>
+  </div>
+
+  <!-- Tab Scoreboard Overlay -->
+  <div id="scoreboard" class="hidden">
+    <div class="sb-card">
+      <div class="sb-header">
+        <h2>运输船 · 战绩榜</h2>
+        <span id="sbLanInfo">LAN</span>
+      </div>
+      <div class="sb-columns">
+        <div class="sb-team ct">
+          <h3>保卫者 (CT) - <span id="sbScoreCT">0</span></h3>
+          <table>
+            <thead><tr><th>玩家</th><th>击杀</th><th>死亡</th><th>状态</th></tr></thead>
+            <tbody id="sbBodyCT"></tbody>
+          </table>
+        </div>
+        <div class="sb-team t">
+          <h3>潜伏者 (T) - <span id="sbScoreT">0</span></h3>
+          <table>
+            <thead><tr><th>玩家</th><th>击杀</th><th>死亡</th><th>状态</th></tr></thead>
+            <tbody id="sbBodyT"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Main Lobby / Pause Overlay -->
+  <div id="lobby">
+    <div class="lobby-card">
+      <div class="lobby-badge">WEBGL2 PROCEDURAL FPS · ZERO ASSETS</div>
+      <h1 class="lobby-title">HTML CS <span class="accent">运输船</span></h1>
+      <p class="lobby-sub">全手绘 3D 光影场景 · 局域网实时联机对战</p>
+
+      <div class="lan-banner">
+        <span class="lan-dot" id="connDot"></span>
+        <span id="lanAddressText">正在连接局域网服务器...</span>
+      </div>
+
+      <div class="form-row">
+        <label>玩家昵称</label>
+        <input id="playerName" type="text" maxlength="16" value="特种兵01" placeholder="输入你的代号" />
+      </div>
+
+      <div class="form-row">
+        <label>选择阵营</label>
+        <div class="btn-group" id="teamSelect">
+          <button class="choice-btn ct active" data-team="CT">保卫者 CT</button>
+          <button class="choice-btn t" data-team="T">潜伏者 T</button>
+        </div>
+      </div>
+
+      <div class="form-row">
+        <label>主武器配置</label>
+        <div class="btn-group" id="weaponSelect">
+          <button class="choice-btn active" data-weapon="m4a1">M4A1-S</button>
+          <button class="choice-btn" data-weapon="ak47">AK-47</button>
+          <button class="choice-btn" data-weapon="awp">AWP 狙击</button>
+        </div>
+      </div>
+
+      <div class="form-row">
+        <label>AI 电脑补位 (每队: <span id="botCountVal">3</span> 人)</label>
+        <input id="botCountSlider" type="range" min="0" max="5" value="3" />
+      </div>
+
+      <button id="btnPlay" class="play-btn">进入运输船战场</button>
+
+      <div class="lobby-footer">
+        局域网好友在同一 Wi-Fi 下打开上方地址即可同图联机对战
+      </div>
+    </div>
+  </div>
+
+  <script src="js/math.js"></script>
+  <script src="js/map.js"></script>
+  <script src="js/textures.js"></script>
+  <script src="js/renderer.js"></script>
+  <script src="js/models.js"></script>
+  <script src="js/audio.js"></script>
+  <script src="js/net.js"></script>
+  <script src="js/game.js"></script>
+</body>
+</html>
