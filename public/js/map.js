@@ -267,15 +267,23 @@
     ],
   };
 
-  // Tactical navigation waypoints for AI bots
+  // Tactical 3D navigation waypoints for AI bots (ground lanes, stairs, sniper platforms Y=2.6, container tops Y=2.8)
   const waypoints = [
-    { x: 0, z: -22 }, { x: -7.5, z: -18 }, { x: 7.5, z: -18 },
-    { x: -10.5, z: -14 }, { x: 0, z: -14 }, { x: 10.5, z: -14 },
-    { x: -8.2, z: -9 }, { x: 0, z: -9 }, { x: 8.2, z: -9 },
-    { x: -10.5, z: 0 }, { x: -6.2, z: 0 }, { x: 0, z: 0 }, { x: 6.2, z: 0 }, { x: 10.5, z: 0 },
-    { x: -8.2, z: 9 }, { x: 0, z: 9 }, { x: 8.2, z: 9 },
-    { x: -10.5, z: 14 }, { x: 0, z: 14 }, { x: 10.5, z: 14 },
-    { x: -7.5, z: 18 }, { x: 7.5, z: 18 }, { x: 0, z: 22 },
+    // Ground lanes
+    { x: 0, y: 0, z: -22 }, { x: -7.5, y: 0, z: -18 }, { x: 7.5, y: 0, z: -18 },
+    { x: -10.5, y: 0, z: -14 }, { x: 0, y: 0, z: -14 }, { x: 10.5, y: 0, z: -14 },
+    { x: -8.2, y: 0, z: -9 }, { x: 0, y: 0, z: -9 }, { x: 8.2, y: 0, z: -9 },
+    { x: -10.5, y: 0, z: 0 }, { x: -6.2, y: 0, z: 0 }, { x: 0, y: 0, z: 0 }, { x: 6.2, y: 0, z: 0 }, { x: 10.5, y: 0, z: 0 },
+    { x: -8.2, y: 0, z: 9 }, { x: 0, y: 0, z: 9 }, { x: 8.2, y: 0, z: 9 },
+    { x: -10.5, y: 0, z: 14 }, { x: 0, y: 0, z: 14 }, { x: 10.5, y: 0, z: 14 },
+    { x: -7.5, y: 0, z: 18 }, { x: 7.5, y: 0, z: 18 }, { x: 0, y: 0, z: 22 },
+    // Elevated Port Sniper Platforms (CT & T side, accessible via stairs!)
+    { x: -7.0, y: 1.3, z: -21.5 }, { x: -10.5, y: 2.6, z: -20.0 },
+    { x: -7.0, y: 1.3, z:  21.5 }, { x: -10.5, y: 2.6, z:  20.0 },
+    // Elevated Crate-Climb Perches & Center Container Tops (jump-accessible!)
+    { x: 7.2, y: 1.2, z: -22.8, jump: true }, { x: 10.0, y: 2.6, z: -20.2, jump: true },
+    { x: 7.2, y: 1.2, z:  22.8, jump: true }, { x: 10.0, y: 2.6, z:  20.2, jump: true },
+    { x: -3.4, y: 2.8, z: -1.5, jump: true }, { x: 3.4, y: 2.8, z: 1.5, jump: true },
   ];
 
   // =========================================================================
@@ -458,6 +466,27 @@
       reloadTime: 2.8, spread: 0.002, moveSpread: 0.08, recoilPitch: 0.075, recoilYaw: 0.012,
       auto: false, range: 130,
       zoomLevels: [{ fov: 26, label: '4x' }, { fov: 11, label: '8x' }], scopeStyle: 'sniper',
+    },
+    p90: {
+      id: 'p90', name: 'P90 战术冲锋枪', shortName: 'P90', slot: 1,
+      damage: 21, headMult: 2.6, fireRate: 0.068, magSize: 50, reserve: 150,
+      reloadTime: 2.4, spread: 0.018, moveSpread: 0.016, recoilPitch: 0.014, recoilYaw: 0.011,
+      auto: true, range: 70,
+      zoomLevels: [{ fov: 50, label: '1.5x' }], scopeStyle: 'reddot',
+    },
+    shotgun: {
+      id: 'shotgun', name: 'XM1014 连喷霰弹', shortName: 'XM1014', slot: 1,
+      damage: 18, headMult: 2.0, pellets: 8, fireRate: 0.34, magSize: 7, reserve: 35,
+      reloadTime: 2.3, spread: 0.068, moveSpread: 0.025, recoilPitch: 0.062, recoilYaw: 0.018,
+      auto: true, range: 36,
+      zoomLevels: [{ fov: 58, label: '1.3x' }], scopeStyle: 'ads',
+    },
+    rpg: {
+      id: 'rpg', name: 'RPG-7 火箭筒', shortName: 'RPG-7', slot: 1,
+      damage: 135, headMult: 1.0, fireRate: 1.1, magSize: 1, reserve: 4,
+      reloadTime: 2.7, spread: 0.006, moveSpread: 0.02, recoilPitch: 0.095, recoilYaw: 0.015,
+      auto: false, range: 120, projectile: 'rocket',
+      zoomLevels: [{ fov: 50, label: '1.5x' }], scopeStyle: 'acog',
     },
     deagle: {
       id: 'deagle', name: 'Desert Eagle 沙鹰', shortName: 'Deagle', slot: 2,

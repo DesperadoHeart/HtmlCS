@@ -2,8 +2,65 @@
   'use strict';
 
   const M = root.Math3D;
+  // Zero-GC pre-allocated scratch matrices (eliminates per-frame Float32Array allocations)
   const _m = M.mat4();
   const _local = M.mat4();
+  const _rootM = M.mat4();
+  const _hipM = M.mat4();
+  const _kneeM = M.mat4();
+  const _torsoM = M.mat4();
+  const _headM = M.mat4();
+  const _aimM = M.mat4();
+  const _limbM = M.mat4();
+  const _tmpM = M.mat4();
+  const _vmRoot = M.mat4();
+  const _gRoot = M.mat4();
+  const _handM = M.mat4();
+  const _finM = M.mat4();
+
+  /**
+   * Sculpted 5-Finger Articulated Tactical Gloved Hand + Wrist + Forearm Sleeve
+   * Zero-allocation helper supporting realistic grip poses:
+   *   - 'trigger': right hand gripping pistol grip, index finger extended on trigger, thumb wrapped
+   *   - 'foregrip': left support hand cradling handguard with modern tactical C-clamp thumb
+   *   - 'knife': firm saber grip wrapping handle with thumb braced against crossguard
+   *   - 'grenade': fingers wrapped around canister/body, thumb pressing safety spoon
+   */
+  function drawTacticalHand(renderer, parentMat, x, y, z, rx, ry, rz, isLeft, gripStyle, sleeveMat) {
+    const s = isLeft ? -1 : 1;
+    M.fromTRS(_tmpM, x, y, z, rx, ry, rz, 1, 1, 1);
+    M.multiply(_handM, parentMat, _tmpM);
+
+    const gloveCol = [0.46, 0.50, 0.55];
+    const fingerCol = [0.40, 0.44, 0.49];
+    const knuckleCol = [0.24, 0.27, 0.31];
+    const cuffCol = [0.30, 0.34, 0.38];
+
+    const dh = (tx, ty, tz, rx2, ry2, rz2, sx, sy, sz, mat, col, shape) =>
+      drawPart(renderer, _handM, tx, ty, tz, rx2, ry2, rz2, sx, sy, sz, mat, col, false, shape || 'bevelBox');
+
+    // 1. Organic Sculpted Palm + Carbon Knuckle Guard + Seamless Tapered Forearm
+    dh(0, 0, 0, Math.PI * 0.5, 0, 0, 0.072, 0.088, 0.040, 'metal_dark', gloveCol, 'humanTorso');
+    dh(0, 0.015, -0.022, 0, 0, 0, 0.064, 0.012, 0.022, 'metal_gun', knuckleCol, 'bevelBox');
+    dh(0, -0.002, 0.052, Math.PI * 0.5, 0, 0, 0.058, 0.042, 0.044, 'metal_dark', cuffCol, 'cyl');
+    dh(0, -0.012, 0.210, Math.PI * 0.5 + 0.05, 0, 0, 0.088, 0.30, 0.084, sleeveMat, [1, 1, 1], 'humanLimb');
+
+    // 2. 4 Continuous Organic Sculpted Fingers (1 seamless curved mesh per finger — ZERO block/ball joints!)
+    const fX = [-0.024 * s, -0.008 * s, 0.008 * s, 0.024 * s];
+    const fLen = [0.066, 0.073, 0.068, 0.056];
+    for (let i = 0; i < 4; i++) {
+      const isTrigger = (gripStyle === 'trigger' && i === 0);
+      const meshName = isTrigger ? 'fingerTrigger' : 'fingerCurled';
+      const pitchOff = isTrigger ? 0.06 : (gripStyle === 'foregrip' ? 0.12 : -0.14);
+      const spreadYaw = (i - 1.5) * -0.05 * s;
+      dh(fX[i], 0.003, -0.036, pitchOff, spreadYaw, 0, 0.0165, 0.0165, fLen[i], 'metal_dark', fingerCol, meshName);
+    }
+
+    // 3. Continuous Organic Sculpted Opposable Thumb
+    const tYaw = gripStyle === 'foregrip' ? (0.30 * s) : (gripStyle === 'knife' ? (0.20 * s) : (0.52 * s));
+    const tPitch = gripStyle === 'foregrip' ? 0.14 : (gripStyle === 'knife' ? -0.10 : -0.25);
+    dh(-0.034 * s, 0.004, -0.006, tPitch, tYaw, 0.25 * s, 0.019, 0.019, 0.062, 'metal_dark', gloveCol, 'fingerThumb');
+  }
 
   function drawPart(renderer, parentMat, tx, ty, tz, rx, ry, rz, sx, sy, sz, matName, color, isShadow, shape) {
     M.fromTRS(_local, tx, ty, tz, rx, ry, rz, sx, sy, sz);
@@ -18,12 +75,13 @@
   // =========================================================================
   // 1. Anatomically Tapered Tactical 3D Soldier Model (CT 保卫者 & T 潜伏者)
   // =========================================================================
-  function renderCharacter(renderer, p, timeSec, isShadow) {
+  function renderCharacter(renderer, p, timeSec, isShadow, distToCam) {
     const isCT = p.team === 'CT';
     const uniformMat = isCT ? 'camo_ct' : 'camo_t';
     const pantsColor = isCT ? [0.88, 0.92, 0.98] : [0.92, 0.88, 0.80];
     const vestColor = isCT ? [0.72, 0.80, 0.92] : [0.46, 0.42, 0.36];
     const gearDark = [0.66, 0.70, 0.75];
+    const showFineDetail = !isShadow && (distToCam === undefined || distToCam < 26);
 
     const speed = Math.min(1, p.moveSpeed || 0);
     const phase = timeSec * 10.6 + (p.animPhase || 0);
@@ -34,142 +92,116 @@
     const breathe = Math.sin(timeSec * 2.5 + (p.animPhase || 0)) * 0.007;
     const crouchDrop = p.crouch ? 0.34 : 0;
 
-    const rootMat = M.fromTRS(M.mat4(), p.x, p.y, p.z, 0, p.yaw, 0, 1, 1, 1);
+    const rootMat = M.fromTRS(_rootM, p.x, p.y, p.z, 0, p.yaw, 0, 1, 1, 1);
 
     if (!p.alive) {
       M.translate(rootMat, rootMat, 0, 0.16, 0);
       M.rotateX(rootMat, rootMat, Math.PI * 0.5);
     }
 
-    // Tapered anatomical limb helper
-    const drawTaperLimb = (parent, x, y, z, rx, ry, rz, diam, len, mat, col, meshType) => {
-      const m = M.multiply(M.mat4(), parent, M.fromTRS(M.mat4(), x, y, z, rx, ry, rz, 1, 1, 1));
-      drawPart(renderer, m, 0, 0, 0, 0, 0, 0, diam, len, diam, mat, col, isShadow, meshType);
-      const topD = meshType === 'taperDown' ? diam * 1.18 : diam * 0.82;
-      const botD = meshType === 'taperDown' ? diam * 0.86 : diam * 1.02;
-      drawPart(renderer, m, 0,  len * 0.48, 0, 0, 0, 0, topD, topD * 0.9, topD, mat, col, isShadow, 'sphere');
-      drawPart(renderer, m, 0, -len * 0.48, 0, 0, 0, 0, botD, botD * 0.9, botD, mat, col, isShadow, 'sphere');
+    // Continuous Organic Muscular Limb Helper (1 seamless sculpted humanLimb mesh — ZERO block/sphere stacking!)
+    const drawOrganicLimb = (parent, x, y, z, rx, ry, rz, diam, len, mat, col) => {
+      M.fromTRS(_tmpM, x, y, z, rx, ry, rz, 1, 1, 1);
+      M.multiply(_limbM, parent, _tmpM);
+      drawPart(renderer, _limbM, 0, 0, 0, 0, 0, 0, diam, len, diam, mat, col, isShadow, 'humanLimb');
     };
 
-    // --- 2-SEGMENT ARTICULATED LEGS (Tapered Thigh -> Armored Knee -> Tapered Calf -> Boot) ---
+    // --- 2-SEGMENT ARTICULATED ORGANIC LEGS (Muscular Thigh -> Knee -> Calf -> Sculpted Combat Boot) ---
+    const isAir = !!p.airborne;
     const drawLeg = (s) => {
       const hipY = 0.86 - crouchDrop + bounce;
-      const hipSwing = p.crouch ? -0.68 : (stride * 0.60 * s - 0.06 * speed);
-      const kneeBend = p.crouch ? 1.18 : Math.max(0.06, -stride * s * 0.68 + 0.16 * lift);
+      const hipSwing = isAir
+        ? (s > 0 ? -0.55 : -0.25)
+        : (p.crouch ? -0.68 : (stride * 0.60 * s - 0.06 * speed));
+      const kneeBend = isAir
+        ? (s > 0 ? 1.05 : 0.65)
+        : (p.crouch ? 1.18 : Math.max(0.06, -stride * s * 0.68 + 0.16 * lift));
 
-      const hipMat = M.multiply(M.mat4(), rootMat, M.fromTRS(M.mat4(), s * 0.122, hipY, 0, hipSwing, 0, 0, 1, 1, 1));
-      // Tapered thigh (wider at hip, slimmer at knee)
-      drawTaperLimb(hipMat, 0, -0.20, 0, 0, 0, 0, 0.155, 0.36, uniformMat, pantsColor, 'taperDown');
-      if (s > 0 && !isShadow) {
-        // Drop-leg tactical holster + thigh retention straps
-        drawPart(renderer, hipMat, 0.082, -0.19, 0.01, 0, 0, 0, 0.055, 0.16, 0.10, 'metal_dark', gearDark, false, 'box');
-        drawPart(renderer, hipMat, 0, -0.15, 0, 0, 0, 0, 0.185, 0.025, 0.185, 'metal_dark', [0.45, 0.48, 0.52], false, 'cyl');
-        drawPart(renderer, hipMat, 0, -0.24, 0, 0, 0, 0, 0.175, 0.025, 0.175, 'metal_dark', [0.45, 0.48, 0.52], false, 'cyl');
+      M.fromTRS(_tmpM, s * 0.118, hipY, 0, hipSwing, 0, 0, 1, 1, 1);
+      const hipMat = M.multiply(_hipM, rootMat, _tmpM);
+      drawOrganicLimb(hipMat, 0, -0.20, 0, 0, 0, 0, 0.195, 0.45, uniformMat, pantsColor);
+      if (s > 0 && showFineDetail) {
+        drawPart(renderer, hipMat, 0.088, -0.19, 0.01, 0, 0, 0, 0.055, 0.16, 0.10, 'metal_dark', gearDark, false, 'bevelBox');
       }
 
-      const kneeMat = M.multiply(M.mat4(), hipMat, M.fromTRS(M.mat4(), 0, -0.40, 0, kneeBend, 0, 0, 1, 1, 1));
-      // Hard-shell tactical knee pad + rear strap
-      drawPart(renderer, kneeMat, 0, 0.005, 0.062, 0, 0, 0, 0.118, 0.128, 0.065, 'metal_dark', vestColor, isShadow, 'sphere');
-      if (!isShadow) {
-        drawPart(renderer, kneeMat, 0, 0, -0.01, 0, 0, 0, 0.145, 0.032, 0.145, 'metal_dark', [0.4, 0.42, 0.46], false, 'cyl');
-      }
-      // Tapered shin/calf
-      drawTaperLimb(kneeMat, 0, -0.19, 0, 0, 0, 0, 0.132, 0.34, uniformMat, pantsColor, 'taperDown');
-
-      // Sculpted combat boot (ankle collar + laces guard + heel + tread sole + rounded toe)
-      drawPart(renderer, kneeMat, 0, -0.37, 0.01, 0, 0, 0, 0.138, 0.12, 0.155, 'metal_dark', gearDark, isShadow, 'cyl');
-      drawPart(renderer, kneeMat, 0, -0.42, 0.055, 0, 0, 0, 0.138, 0.088, 0.245, 'metal_dark', [0.50, 0.52, 0.56], isShadow, 'box');
-      drawPart(renderer, kneeMat, 0, -0.415, 0.145, 0, 0, 0, 0.132, 0.082, 0.105, 'metal_dark', [0.50, 0.52, 0.56], isShadow, 'sphere');
+      M.fromTRS(_tmpM, 0, -0.40, 0, kneeBend, 0, 0, 1, 1, 1);
+      const kneeMat = M.multiply(_kneeM, hipMat, _tmpM);
+      drawPart(renderer, kneeMat, 0, 0.005, 0.060, 0, 0, 0, 0.115, 0.125, 0.058, 'metal_dark', vestColor, isShadow, 'bevelBox');
+      drawOrganicLimb(kneeMat, 0, -0.19, 0, 0, 0, 0, 0.162, 0.42, uniformMat, pantsColor);
+      // Continuous Sculpted Combat Boot (1 seamless mesh!)
+      drawPart(renderer, kneeMat, 0, -0.39, 0.055, 0, 0, 0, 0.145, 0.165, 0.255, 'metal_dark', [0.46, 0.49, 0.54], isShadow, 'humanBoot');
     };
     drawLeg(-1);
     drawLeg(1);
 
-    // --- PELVIS & BATTLE BELT + SIDE DUMP POUCH ---
+    // --- CONTINUOUS ORGANIC SCULPTED HUMAN TORSO (Pelvis -> Waist -> Chest -> Shoulders -> Neck Base) ---
     const pelvisY = 0.89 - crouchDrop + bounce;
-    drawPart(renderer, rootMat, 0, pelvisY, 0, 0, 0, 0, 0.38, 0.19, 0.24, uniformMat, pantsColor, isShadow, 'sphere');
-    drawPart(renderer, rootMat, 0, pelvisY + 0.055, 0, 0, 0, 0, 0.38, 0.072, 0.245, 'metal_dark', gearDark, isShadow, 'cyl');
-    if (!isShadow) {
-      drawPart(renderer, rootMat, -0.19, pelvisY + 0.02, -0.02, 0, 0, 0, 0.07, 0.13, 0.11, uniformMat, [0.8, 0.8, 0.82], false, 'box');
-    }
-
-    // --- V-TAPERED ATHLETIC TORSO + PLATE CARRIER + TACTICAL RIG ---
     const torsoLean = p.crouch ? 0.20 : (0.04 + 0.08 * speed);
-    const torsoMat = M.multiply(M.mat4(), rootMat, M.fromTRS(M.mat4(), 0, pelvisY + 0.06, 0, torsoLean, torsoTwist, 0, 1, 1, 1));
-    // Athletic V-taper torso (waist -> broad shoulders)
-    drawPart(renderer, torsoMat, 0, 0.22, 0, 0, 0, 0, 0.33, 0.38, 0.23, uniformMat, [1, 1, 1], isShadow, 'taperDown');
-    drawPart(renderer, torsoMat, 0, 0.40, 0.01, 0, 0, 0, 0.46, 0.22, 0.27, uniformMat, [1, 1, 1], isShadow, 'sphere');
-    // Sculpted Front & Back Ballistic Plate Carrier
-    drawPart(renderer, torsoMat, 0, 0.29, 0.025, 0, 0, 0, 0.36, 0.34, 0.25, 'metal_dark', vestColor, isShadow, 'box');
-    drawPart(renderer, torsoMat, 0, 0.43, 0.01, 0, 0, 0, 0.38, 0.10, 0.24, 'metal_dark', vestColor, isShadow, 'sphere');
-    // Angled padded shoulder straps
-    drawPart(renderer, torsoMat, -0.13, 0.45, 0.02, 0, 0, 0.18, 0.08, 0.12, 0.22, 'metal_dark', vestColor, isShadow, 'box');
-    drawPart(renderer, torsoMat,  0.13, 0.45, 0.02, 0, 0, -0.18, 0.08, 0.12, 0.22, 'metal_dark', vestColor, isShadow, 'box');
+    const leanRoll = (p.lean || 0) * 0.36;
+    const leanShiftX = -(p.lean || 0) * 0.14;
+    M.fromTRS(_tmpM, leanShiftX, pelvisY + 0.06, 0, torsoLean, torsoTwist, leanRoll, 1, 1, 1);
+    const torsoMat = M.multiply(_torsoM, rootMat, _tmpM);
 
-    if (!isShadow) {
-      // 3 MOLLE Rifle Mag Pouches + Admin Pouch + Team Patch
-      drawPart(renderer, torsoMat, -0.10, 0.19, 0.158, 0, 0, 0, 0.078, 0.135, 0.055, uniformMat, [0.85, 0.85, 0.88], false, 'box');
-      drawPart(renderer, torsoMat,  0.00, 0.19, 0.158, 0, 0, 0, 0.078, 0.135, 0.055, uniformMat, [0.85, 0.85, 0.88], false, 'box');
-      drawPart(renderer, torsoMat,  0.10, 0.19, 0.158, 0, 0, 0, 0.078, 0.135, 0.055, uniformMat, [0.85, 0.85, 0.88], false, 'box');
-      // Team chest insignia + Radio PTT unit on left strap
-      drawPart(renderer, torsoMat, 0, 0.36, 0.154, 0, 0, 0, 0.13, 0.05, 0.02, isCT ? 'visor_ct' : 'accent_t', [1, 1, 1], false, 'box');
-      drawPart(renderer, torsoMat, -0.13, 0.37, 0.152, 0, 0, 0, 0.04, 0.065, 0.035, 'metal_dark', [0.45, 0.48, 0.52], false, 'box');
-      // Tactical hydration/assault pack + whip radio antenna
-      drawPart(renderer, torsoMat, 0, 0.29, -0.175, 0, 0, 0, 0.27, 0.35, 0.13, uniformMat, [0.78, 0.80, 0.82], false, 'sphere');
+    // ONE continuous sculpted athletic torso mesh!
+    drawPart(renderer, torsoMat, 0, 0.24, 0, 0, 0, 0, 0.54, 0.66, 0.52, uniformMat, [1, 1, 1], isShadow, 'humanTorso');
+    // Contoured Ballistic Plate Carrier (beveled, hugging the organic chest)
+    drawPart(renderer, torsoMat, 0, 0.28, 0.02, 0, 0, 0, 0.36, 0.34, 0.27, 'metal_dark', vestColor, isShadow, 'bevelBox');
+    drawPart(renderer, torsoMat, 0, 0.01, 0, 0, 0, 0, 0.38, 0.068, 0.25, 'metal_dark', gearDark, isShadow, 'cyl');
+    if (showFineDetail) {
+      drawPart(renderer, torsoMat, -0.10, 0.18, 0.158, 0, 0, 0, 0.076, 0.13, 0.052, uniformMat, [0.85, 0.85, 0.88], false, 'bevelBox');
+      drawPart(renderer, torsoMat,  0.00, 0.18, 0.158, 0, 0, 0, 0.076, 0.13, 0.052, uniformMat, [0.85, 0.85, 0.88], false, 'bevelBox');
+      drawPart(renderer, torsoMat,  0.10, 0.18, 0.158, 0, 0, 0, 0.076, 0.13, 0.052, uniformMat, [0.85, 0.85, 0.88], false, 'bevelBox');
+      drawPart(renderer, torsoMat, 0, 0.35, 0.156, 0, 0, 0, 0.13, 0.048, 0.018, isCT ? 'visor_ct' : 'accent_t', [1, 1, 1], false, 'bevelBox');
+      drawPart(renderer, torsoMat, 0, 0.28, -0.175, 0, 0, 0, 0.27, 0.34, 0.13, uniformMat, [0.78, 0.80, 0.82], false, 'bevelBox');
       drawPart(renderer, torsoMat, -0.125, 0.56, -0.13, -0.15, 0, 0.08, 0.012, 0.34, 0.012, 'metal_dark', [0.45, 0.48, 0.52], false, 'cyl');
     }
 
-    // --- NECK & SCULPTED HEAD + FAST HELMET / DUAL NVG (CT) OR SHEMAGH + GOGGLES (T) ---
+    // --- CONTINUOUS SCULPTED HUMAN HEAD & FAST HELMET ---
     const pitchClamped = Math.max(-0.55, Math.min(0.55, p.pitch || 0));
-    drawPart(renderer, torsoMat, 0, 0.49 + breathe, 0, 0, 0, 0, 0.12, 0.10, 0.12, isCT ? 'metal_dark' : 'skin', [0.95, 0.95, 0.95], isShadow, 'cyl');
-    if (!isCT && !isShadow) {
-      // Tactical desert shemagh scarf around neck for T
-      drawPart(renderer, torsoMat, 0, 0.48 + breathe, 0.01, 0, 0, 0, 0.19, 0.085, 0.19, 'camo_t', [0.95, 0.90, 0.82], false, 'sphere');
+    drawPart(renderer, torsoMat, 0, 0.50 + breathe, 0, 0, 0, 0, 0.115, 0.10, 0.115, isCT ? 'metal_dark' : 'skin', [0.95, 0.95, 0.95], isShadow, 'cyl');
+    if (!isCT && showFineDetail) {
+      drawPart(renderer, torsoMat, 0, 0.48 + breathe, 0.01, 0, 0, 0, 0.185, 0.08, 0.185, 'camo_t', [0.95, 0.90, 0.82], false, 'humanTorso');
     }
-    const headMat = M.multiply(M.mat4(), torsoMat, M.fromTRS(M.mat4(), 0, 0.60 + breathe, 0.01, -pitchClamped * 0.65 - torsoLean * 0.7, -torsoTwist * 0.5, 0, 1, 1, 1));
+    M.fromTRS(_tmpM, 0, 0.61 + breathe, 0.01, -pitchClamped * 0.65 - torsoLean * 0.7, -torsoTwist * 0.5, 0, 1, 1, 1);
+    const headMat = M.multiply(_headM, torsoMat, _tmpM);
 
     if (isCT) {
-      // CT: Balaclava head + High-cut FAST Helmet + ARC Side Rails + Dual-Tube NVG (stowed up) + Peltor Comms + Cyan Visor
-      drawPart(renderer, headMat, 0, -0.01, 0, 0, 0, 0, 0.215, 0.245, 0.225, 'metal_dark', [0.76, 0.80, 0.88], isShadow, 'sphere');
-      drawPart(renderer, headMat, 0, 0.045, -0.01, 0, 0, 0, 0.265, 0.195, 0.28, 'camo_ct', [0.88, 0.96, 1.12], isShadow, 'sphere');
+      drawPart(renderer, headMat, 0, 0.00, 0, 0, 0, 0, 0.22, 0.255, 0.23, 'metal_dark', [0.76, 0.80, 0.88], isShadow, 'humanHead');
+      drawPart(renderer, headMat, 0, 0.025, 0, 0, 0, 0, 0.275, 0.24, 0.285, 'camo_ct', [0.88, 0.96, 1.12], isShadow, 'humanHelmet');
       if (!isShadow) {
-        // Forehead NVG Shroud + Dual NVG tubes folded on brow
-        drawPart(renderer, headMat, 0, 0.082, 0.128, -0.25, 0, 0, 0.06, 0.05, 0.038, 'metal_gun', [0.9, 0.95, 1.0], false, 'box');
-        drawPart(renderer, headMat, -0.036, 0.115, 0.122, 0.4, 0, 0, 0.038, 0.075, 0.038, 'metal_dark', [0.55, 0.6, 0.68], false, 'cyl');
-        drawPart(renderer, headMat,  0.036, 0.115, 0.122, 0.4, 0, 0, 0.038, 0.075, 0.038, 'metal_dark', [0.55, 0.6, 0.68], false, 'cyl');
-        // Rear helmet counterweight pouch
-        drawPart(renderer, headMat, 0, 0.035, -0.145, 0, 0, 0, 0.09, 0.055, 0.04, 'metal_dark', [0.6, 0.65, 0.72], false, 'box');
-        // Glowing cyan ballistic wrap visor
-        drawPart(renderer, headMat, 0, 0.005, 0.075, 0, 0, 0, 0.21, 0.078, 0.118, 'visor_ct', [1, 1, 1], false, 'sphere');
-        // Dual tactical comms ear-pro cups + boom mic
-        drawPart(renderer, headMat, -0.128, -0.01, -0.01, 0, 0, Math.PI * 0.5, 0.080, 0.052, 0.088, 'metal_dark', [0.52, 0.58, 0.66], false, 'cyl');
-        drawPart(renderer, headMat,  0.128, -0.01, -0.01, 0, 0, Math.PI * 0.5, 0.080, 0.052, 0.088, 'metal_dark', [0.52, 0.58, 0.66], false, 'cyl');
+        drawPart(renderer, headMat, 0, 0.005, 0.078, 0, 0, 0, 0.205, 0.072, 0.11, 'visor_ct', [1, 1, 1], false, 'bevelBox');
+      }
+      if (showFineDetail) {
+        drawPart(renderer, headMat, 0, 0.082, 0.128, -0.25, 0, 0, 0.06, 0.048, 0.036, 'metal_gun', [0.9, 0.95, 1.0], false, 'bevelBox');
+        drawPart(renderer, headMat, -0.035, 0.115, 0.122, 0.4, 0, 0, 0.036, 0.072, 0.036, 'metal_dark', [0.55, 0.6, 0.68], false, 'cyl');
+        drawPart(renderer, headMat,  0.035, 0.115, 0.122, 0.4, 0, 0, 0.036, 0.072, 0.036, 'metal_dark', [0.55, 0.6, 0.68], false, 'cyl');
+        drawPart(renderer, headMat, -0.126, -0.008, -0.01, 0, 0, Math.PI * 0.5, 0.078, 0.050, 0.084, 'metal_dark', [0.52, 0.58, 0.66], false, 'cyl');
+        drawPart(renderer, headMat,  0.126, -0.008, -0.01, 0, 0, Math.PI * 0.5, 0.078, 0.050, 0.084, 'metal_dark', [0.52, 0.58, 0.66], false, 'cyl');
       }
     } else {
-      // T: Sculpted head + lower tactical mask + crimson headband + desert cap + ballistic goggles
-      drawPart(renderer, headMat, 0, -0.01, 0, 0, 0, 0, 0.215, 0.25, 0.225, 'skin', [1, 1, 1], isShadow, 'sphere');
-      drawPart(renderer, headMat, 0, -0.052, 0.015, 0, 0, 0, 0.228, 0.148, 0.232, 'metal_dark', [0.52, 0.48, 0.42], isShadow, 'sphere');
-      drawPart(renderer, headMat, 0, 0.055, -0.005, 0, 0, 0, 0.242, 0.105, 0.248, 'accent_t', [1.05, 1.0, 0.95], isShadow, 'sphere');
-      drawPart(renderer, headMat, 0, 0.085, -0.01, 0, 0, 0, 0.228, 0.10, 0.238, 'camo_t', [0.85, 0.78, 0.68], isShadow, 'sphere');
-      if (!isShadow) {
-        drawPart(renderer, headMat, -0.044, 0.012, 0.098, 0, 0, 0, 0.072, 0.052, 0.046, 'metal_dark', [0.30, 0.32, 0.36], false, 'sphere');
-        drawPart(renderer, headMat,  0.044, 0.012, 0.098, 0, 0, 0, 0.072, 0.052, 0.046, 'metal_dark', [0.30, 0.32, 0.36], false, 'sphere');
+      drawPart(renderer, headMat, 0, 0.00, 0, 0, 0, 0, 0.22, 0.26, 0.23, 'skin', [1, 1, 1], isShadow, 'humanHead');
+      drawPart(renderer, headMat, 0, -0.045, 0.015, 0, 0, 0, 0.225, 0.14, 0.23, 'metal_dark', [0.52, 0.48, 0.42], isShadow, 'humanHead');
+      drawPart(renderer, headMat, 0, 0.048, -0.004, 0, 0, 0, 0.255, 0.17, 0.26, 'accent_t', [1.05, 1.0, 0.95], isShadow, 'humanHelmet');
+      drawPart(renderer, headMat, 0, 0.072, -0.008, 0, 0, 0, 0.238, 0.16, 0.245, 'camo_t', [0.85, 0.78, 0.68], isShadow, 'humanHelmet');
+      if (showFineDetail) {
+        drawPart(renderer, headMat, -0.044, 0.012, 0.098, 0, 0, 0, 0.070, 0.048, 0.044, 'metal_dark', [0.30, 0.32, 0.36], false, 'bevelBox');
+        drawPart(renderer, headMat,  0.044, 0.012, 0.098, 0, 0, 0, 0.070, 0.048, 0.044, 'metal_dark', [0.30, 0.32, 0.36], false, 'bevelBox');
       }
     }
 
-    // --- ARTICULATED 2-SEGMENT TAPERED ARMS + EQUIPPED 3D WEAPON ---
-    const aimMat = M.multiply(M.mat4(), torsoMat, M.fromTRS(M.mat4(), 0, 0.38, 0.04, -pitchClamped - torsoLean, -torsoTwist * 0.6, 0, 1, 1, 1));
-    drawPart(renderer, aimMat, -0.245, 0.01, -0.02, 0, 0, 0, 0.165, 0.165, 0.17, uniformMat, [0.95, 0.95, 0.98], isShadow, 'sphere');
-    drawPart(renderer, aimMat,  0.245, 0.01, -0.02, 0, 0, 0, 0.165, 0.165, 0.17, uniformMat, [0.95, 0.95, 0.98], isShadow, 'sphere');
+    // --- ORGANIC MUSCULAR ARMS + EQUIPPED 3D WEAPON ---
+    M.fromTRS(_tmpM, 0, 0.38, 0.04, -pitchClamped - torsoLean, -torsoTwist * 0.6, 0, 1, 1, 1);
+    const aimMat = M.multiply(_aimM, torsoMat, _tmpM);
 
-    // Right Arm (tapered bicep -> elbow -> tapered forearm -> gloved hand)
-    drawTaperLimb(aimMat,  0.245, -0.09, 0.07, 1.05, 0, -0.15, 0.115, 0.24, uniformMat, [0.95, 0.95, 0.95], 'taperDown');
-    drawTaperLimb(aimMat,  0.185, -0.14, 0.30, 1.38, -0.35, 0, 0.098, 0.24, uniformMat, [0.95, 0.95, 0.95], 'taperDown');
-    drawPart(renderer, aimMat,  0.135, -0.10, 0.42, 0, 0, 0, 0.092, 0.088, 0.102, 'metal_dark', [0.56, 0.60, 0.65], isShadow, 'sphere');
+    // Right Arm (continuous organic bicep + forearm + beveled glove)
+    drawOrganicLimb(aimMat,  0.235, -0.08, 0.07, 1.05, 0, -0.15, 0.145, 0.28, uniformMat, [0.95, 0.95, 0.95]);
+    drawOrganicLimb(aimMat,  0.185, -0.14, 0.29, 1.38, -0.35, 0, 0.122, 0.28, uniformMat, [0.95, 0.95, 0.95]);
+    drawPart(renderer, aimMat,  0.135, -0.10, 0.42, 0, 0, 0, 0.082, 0.078, 0.095, 'metal_dark', [0.52, 0.56, 0.62], isShadow, 'bevelBox');
 
-    // Left Arm (tapered bicep -> elbow -> tapered forearm -> gloved hand)
-    drawTaperLimb(aimMat, -0.225, -0.09, 0.10, 1.12, 0.25, 0.15, 0.115, 0.24, uniformMat, [0.95, 0.95, 0.95], 'taperDown');
-    drawTaperLimb(aimMat, -0.030, -0.13, 0.38, 1.42, 0.78, 0, 0.098, 0.30, uniformMat, [0.95, 0.95, 0.95], 'taperDown');
-    drawPart(renderer, aimMat,  0.120, -0.09, 0.55, 0, 0, 0, 0.092, 0.086, 0.102, 'metal_dark', [0.56, 0.60, 0.65], isShadow, 'sphere');
+    // Left Arm (continuous organic bicep + forearm + beveled glove)
+    drawOrganicLimb(aimMat, -0.220, -0.08, 0.10, 1.12, 0.25, 0.15, 0.145, 0.28, uniformMat, [0.95, 0.95, 0.95]);
+    drawOrganicLimb(aimMat, -0.030, -0.13, 0.38, 1.42, 0.78, 0, 0.122, 0.34, uniformMat, [0.95, 0.95, 0.95]);
+    drawPart(renderer, aimMat,  0.120, -0.09, 0.55, 0, 0, 0, 0.082, 0.076, 0.095, 'metal_dark', [0.52, 0.56, 0.62], isShadow, 'bevelBox');
 
     // 3D World Weapon
     const wId = p.weapon || 'm4a1';
@@ -188,6 +220,16 @@
       drawPart(renderer, aimMat, 0.13, -0.06, 0.64, 0, 0, 0, 0.064, 0.075, 0.22, 'wood_ak', [1, 1, 1], isShadow, 'box');
       drawPart(renderer, aimMat, 0.13, -0.17, 0.52, 0.25, 0, 0, 0.042, 0.21, 0.075, 'metal_dark', [1, 1, 1], isShadow, 'box');
       drawPart(renderer, aimMat, 0.13, -0.04, 0.90, Math.PI * 0.5, 0, 0, 0.028, 0.32, 0.028, 'metal_dark', [1, 1, 1], isShadow, 'cyl');
+    } else if (wId === 'p90') {
+      drawPart(renderer, aimMat, 0.13, -0.06, 0.44, 0, 0, 0, 0.072, 0.11, 0.46, 'metal_dark', [0.85, 0.88, 0.92], isShadow, 'box');
+      drawPart(renderer, aimMat, 0.13,  0.01, 0.46, 0, 0, 0, 0.048, 0.032, 0.34, 'metal_gun', [0.95, 0.92, 0.82], isShadow, 'box');
+    } else if (wId === 'shotgun') {
+      drawPart(renderer, aimMat, 0.13, -0.06, 0.48, 0, 0, 0, 0.060, 0.092, 0.64, 'metal_dark', [0.88, 0.90, 0.94], isShadow, 'box');
+      drawPart(renderer, aimMat, 0.13, -0.02, 0.86, Math.PI * 0.5, 0, 0, 0.036, 0.42, 0.036, 'metal_gun', [1, 1, 1], isShadow, 'cyl');
+      drawPart(renderer, aimMat, 0.13, -0.06, 0.84, Math.PI * 0.5, 0, 0, 0.032, 0.38, 0.032, 'metal_dark', [0.8, 0.82, 0.86], isShadow, 'cyl');
+    } else if (wId === 'rpg') {
+      drawPart(renderer, aimMat, 0.18, 0.02, 0.42, Math.PI * 0.5, 0, 0, 0.075, 1.05, 0.075, 'awp_olive', [0.95, 1.0, 0.92], isShadow, 'cyl');
+      drawPart(renderer, aimMat, 0.18, 0.02, 0.98, Math.PI * 0.5, 0, 0, 0.125, 0.24, 0.125, 'awp_olive', [0.85, 0.92, 0.80], isShadow, 'taperUp');
     } else {
       drawPart(renderer, aimMat, 0.13, -0.06, 0.48, 0, 0, 0, 0.062, 0.095, 0.62, 'metal_dark', [1, 1, 1], isShadow, 'box');
       drawPart(renderer, aimMat, 0.13, -0.16, 0.52, 0.12, 0, 0, 0.040, 0.19, 0.070, 'metal_gun', [1, 1, 1], isShadow, 'box');
@@ -217,12 +259,22 @@
       reloadPitch = 0.20 * curve;
     }
 
-    let slashYaw = 0, slashZ = 0, slashX = 0;
+    let slashYaw = 0, slashZ = 0, slashX = 0, slashPitch = 0, slashRoll = 0;
     if (weaponId === 'knife' && state.recoil > 0.01) {
-      const s = state.recoil;
-      slashYaw = s * 0.95;
-      slashZ = -s * 0.22;
-      slashX = -s * 0.18;
+      const s = Math.sin(state.recoil * Math.PI);
+      if (state.heavyStab) {
+        // Heavy right-click forward plunge thrust
+        slashZ = -s * 0.34;
+        slashX = -s * 0.14;
+        slashPitch = -s * 0.38;
+        slashRoll = s * 0.45;
+      } else {
+        // Fast left-click diagonal cross-slash
+        slashYaw = s * 1.15;
+        slashZ = -s * 0.24;
+        slashX = -s * 0.26;
+        slashRoll = s * 0.72;
+      }
     }
 
     const adsT = state.adsAmt || 0;
@@ -234,10 +286,11 @@
     const baseY = (defaultY + adsT * 0.125) + bobY * (1 - adsT * 0.7) + swayY * (1 - adsT * 0.6) + reloadY + equipDrop + landDip;
     const baseZ = (defaultZ + adsT * 0.08) + recoilZ + slashZ;
 
-    const rootMat = M.fromTRS(M.mat4(), baseX, baseY, baseZ, recoilPitch + reloadPitch, slashYaw, reloadRoll, 1, 1, 1);
+    const rootMat = M.fromTRS(_vmRoot, baseX, baseY, baseZ, recoilPitch + reloadPitch + slashPitch, slashYaw, reloadRoll + slashRoll, 1, 1, 1);
     const sleeveMat = state.team === 'CT' ? 'camo_ct' : 'camo_t';
+    // Default to smooth chamfered 'bevelBox' for all first-person firearm parts so every edge catches metallic sheen!
     const d = (tx, ty, tz, rx, ry, rz, sx, sy, sz, mat, col, shape) =>
-      drawPart(renderer, rootMat, tx, ty, tz, rx, ry, rz, sx, sy, sz, mat, col, false, shape || 'box');
+      drawPart(renderer, rootMat, tx, ty, tz, rx, ry, rz, sx, sy, sz, mat, col, false, shape || 'bevelBox');
 
     const boltKick = (state.recoil || 0) * 0.055;
 
@@ -267,11 +320,9 @@
       d(0, -0.09, 0.11, -0.32, 0, 0, 0.040, 0.13, 0.060, 'metal_dark', [0.78, 0.80, 0.84]);
       d(0, 0.016, 0.26, Math.PI * 0.5, 0, 0, 0.042, 0.22, 0.042, 'metal_gun', [0.9, 0.9, 0.95], 'cyl');
       d(0, -0.01, 0.34, 0, 0, 0, 0.050, 0.115, 0.09, 'metal_dark', [0.85, 0.85, 0.9]);
-      // Gloved Hands & Tapered Forearms
-      d(0.01, -0.10, 0.13, -0.2, 0, 0, 0.074, 0.078, 0.105, 'metal_dark', [0.60, 0.64, 0.68], 'sphere');
-      d(0.04, -0.15, 0.32, Math.PI * 0.5 + 0.15, -0.12, 0, 0.088, 0.32, 0.092, sleeveMat, [1, 1, 1], 'cyl');
-      d(-0.04, -0.05, -0.27, 0.05, 0.35, 0, 0.076, 0.070, 0.105, 'metal_dark', [0.60, 0.64, 0.68], 'sphere');
-      d(-0.18, -0.14, -0.07, Math.PI * 0.5 + 0.22, 0.55, 0, 0.086, 0.34, 0.088, sleeveMat, [1, 1, 1], 'cyl');
+      // Articulated 5-Finger Tactical Gloved Hands (Trigger Grip + C-Clamp Foregrip!)
+      drawTacticalHand(renderer, rootMat, 0.028, -0.072, 0.115, -0.25, -0.10, -1.25, false, 'trigger', sleeveMat);
+      drawTacticalHand(renderer, rootMat, -0.042, -0.042, -0.255, 0.12, 0.42, 1.35, true, 'foregrip', sleeveMat);
 
     } else if (weaponId === 'ak47') {
       // Stamped Receiver + Ribbed Dust Cover + Animated Charging Handle
@@ -295,11 +346,9 @@
       d(0, -0.185 + magDrop, -0.13, 0.42, 0, 0, 0.034, 0.12, 0.068, 'metal_dark', [0.84, 0.78, 0.74]);
       d(0, -0.09, 0.11, -0.35, 0, 0, 0.040, 0.13, 0.058, 'wood_ak', [1, 1, 1]);
       d(0, -0.015, 0.28, -0.08, 0, 0, 0.052, 0.10, 0.26, 'wood_ak', [1.05, 1.0, 0.95]);
-      // Hands & Forearms
-      d(0.01, -0.10, 0.13, -0.2, 0, 0, 0.074, 0.078, 0.105, 'metal_dark', [0.60, 0.64, 0.68], 'sphere');
-      d(0.04, -0.15, 0.32, Math.PI * 0.5 + 0.15, -0.12, 0, 0.088, 0.32, 0.092, sleeveMat, [1, 1, 1], 'cyl');
-      d(-0.04, -0.05, -0.26, 0.05, 0.35, 0, 0.076, 0.070, 0.105, 'metal_dark', [0.60, 0.64, 0.68], 'sphere');
-      d(-0.18, -0.14, -0.06, Math.PI * 0.5 + 0.22, 0.55, 0, 0.086, 0.34, 0.088, sleeveMat, [1, 1, 1], 'cyl');
+      // Articulated 5-Finger Tactical Gloved Hands
+      drawTacticalHand(renderer, rootMat, 0.028, -0.072, 0.115, -0.25, -0.10, -1.25, false, 'trigger', sleeveMat);
+      drawTacticalHand(renderer, rootMat, -0.042, -0.040, -0.255, 0.12, 0.42, 1.35, true, 'foregrip', sleeveMat);
 
     } else if (weaponId === 'awp') {
       // Olive Polymer Chassis + Folded Bipod + Heavy Fluted Barrel + 3-Chamber Muzzle Brake
@@ -322,10 +371,67 @@
       d(0.055, 0.032 + boltCycle * 0.025, 0.06 + boltCycle * 0.06, 0, 0, -0.4 + boltCycle * 0.8, 0.062, 0.016, 0.016, 'metal_chrome', [1, 1, 1]);
       const magDrop = state.reloading ? -0.10 * Math.sin((state.reloadProgress || 0) * Math.PI) : 0;
       d(0, -0.09 + magDrop, -0.12, 0, 0, 0, 0.040, 0.11, 0.09, 'metal_dark', [0.8, 0.8, 0.85]);
-      d(0.01, -0.09, 0.14, -0.2, 0, 0, 0.074, 0.078, 0.105, 'metal_dark', [0.60, 0.64, 0.68], 'sphere');
-      d(0.04, -0.15, 0.34, Math.PI * 0.5 + 0.15, -0.12, 0, 0.088, 0.32, 0.092, sleeveMat, [1, 1, 1], 'cyl');
-      d(-0.04, -0.06, -0.28, 0.05, 0.35, 0, 0.076, 0.070, 0.105, 'metal_dark', [0.60, 0.64, 0.68], 'sphere');
-      d(-0.18, -0.15, -0.06, Math.PI * 0.5 + 0.22, 0.55, 0, 0.086, 0.34, 0.088, sleeveMat, [1, 1, 1], 'cyl');
+      drawTacticalHand(renderer, rootMat, 0.028, -0.072, 0.140, -0.22, -0.10, -1.25, false, 'trigger', sleeveMat);
+      drawTacticalHand(renderer, rootMat, -0.044, -0.052, -0.265, 0.12, 0.42, 1.35, true, 'foregrip', sleeveMat);
+
+    } else if (weaponId === 'p90') {
+      // --- P90 Futuristic Bullpup SMG (Top Horizontal 50-Round Magazine) ---
+      d(0, -0.01, 0.04, 0, 0, 0, 0.074, 0.125, 0.46, 'metal_dark', [0.86, 0.90, 0.95]);
+      // Top horizontal 50-round translucent-look ammo magazine
+      const magLift = state.reloading ? 0.09 * Math.sin((state.reloadProgress || 0) * Math.PI) : 0;
+      d(0, 0.066 + magLift, -0.02, 0, 0, 0, 0.052, 0.032, 0.34, 'wood_ak', [0.92, 0.84, 0.65]);
+      // Upper receiver bridge + Reflex Sight
+      d(0, 0.092, -0.18, 0, 0, 0, 0.044, 0.042, 0.14, 'metal_gun', [0.95, 0.98, 1.0]);
+      d(0, 0.124, -0.18, 0, 0, 0, 0.038, 0.032, 0.065, 'metal_dark', [0.88, 0.90, 0.95]);
+      d(0, 0.124, -0.19, 0, 0, 0, 0.0055, 0.0055, 0.0055, 'reticle_glow', [1, 0.25, 0.25], 'sphere');
+      // Compact shrouded barrel + muzzle flash hider
+      d(0, 0.022, -0.26, Math.PI * 0.5, 0, 0, 0.032, 0.16, 0.032, 'metal_gun', [1, 1, 1], 'cyl');
+      drawTacticalHand(renderer, rootMat, 0.028, -0.062, 0.085, -0.18, -0.10, -1.25, false, 'trigger', sleeveMat);
+      drawTacticalHand(renderer, rootMat, -0.044, -0.042, -0.155, 0.12, 0.38, 1.35, true, 'foregrip', sleeveMat);
+
+    } else if (weaponId === 'shotgun') {
+      // --- XM1014 Tactical Semi-Auto Combat Shotgun ---
+      d(0, 0.008, 0.02, 0, 0, 0, 0.064, 0.092, 0.34, 'metal_dark', [0.88, 0.90, 0.94]);
+      // Side shell saddle with 4 red 12-gauge shells!
+      for (let s = 0; s < 4; s++) {
+        d(-0.036, 0.012, -0.06 + s * 0.036, 0, 0, 0, 0.016, 0.048, 0.016, 'container_red', [1.1, 0.95, 0.95], 'cyl');
+      }
+      // Animated bolt carrier
+      d(0.033, 0.022, -0.02 + boltKick, 0, 0, 0, 0.008, 0.024, 0.085, 'metal_chrome', [0.9, 0.92, 0.96]);
+      // Heavy cylindrical barrel + full-length under-barrel tubular magazine + ribbed forend
+      d(0, 0.032, -0.44, Math.PI * 0.5, 0, 0, 0.036, 0.58, 0.036, 'metal_gun', [0.95, 0.98, 1.0], 'cyl');
+      d(0, -0.008, -0.42, Math.PI * 0.5, 0, 0, 0.032, 0.54, 0.032, 'metal_dark', [0.82, 0.85, 0.90], 'cyl');
+      d(0, -0.012, -0.26, 0, 0, 0, 0.058, 0.062, 0.24, 'metal_dark', [0.76, 0.78, 0.82]);
+      // Ghost-ring rear sight + front bead sight
+      d(0, 0.066, 0.02, 0, 0, 0, 0.028, 0.028, 0.020, 'metal_dark', [1, 1, 1]);
+      d(0, 0.056, -0.71, 0, 0, 0, 0.010, 0.018, 0.012, 'reticle_glow', [1, 0.4, 0.2], 'sphere');
+      // Grip & Stock
+      d(0, -0.085, 0.14, -0.32, 0, 0, 0.042, 0.13, 0.062, 'metal_dark', [0.78, 0.80, 0.84]);
+      d(0, -0.01, 0.30, 0, 0, 0, 0.050, 0.11, 0.24, 'metal_dark', [0.84, 0.86, 0.90]);
+      drawTacticalHand(renderer, rootMat, 0.028, -0.072, 0.145, -0.22, -0.10, -1.25, false, 'trigger', sleeveMat);
+      drawTacticalHand(renderer, rootMat, -0.044, -0.045, -0.255, 0.12, 0.42, 1.35, true, 'foregrip', sleeveMat);
+
+    } else if (weaponId === 'rpg') {
+      // --- RPG-7 Heavy Rocket Propelled Grenade Launcher ---
+      // Main olive-steel launch tube + laminated wood middle heat-shield + rear flared exhaust cone
+      d(0.02, 0.06, -0.05, Math.PI * 0.5, 0, 0, 0.076, 0.98, 0.076, 'metal_gun', [0.84, 0.88, 0.90], 'cyl');
+      d(0.02, 0.06, -0.02, Math.PI * 0.5, 0, 0, 0.088, 0.36, 0.088, 'wood_ak', [1.08, 0.98, 0.90], 'cyl');
+      d(0.02, 0.06,  0.46, Math.PI * 0.5, 0, 0, 0.105, 0.14, 0.105, 'metal_dark', [0.75, 0.78, 0.82], 'taperUp');
+      // Folding front iron sight leaf
+      d(0.02, 0.135, -0.44, 0, 0, 0, 0.034, 0.075, 0.014, 'metal_dark', [1, 1, 1]);
+      // PG-7V Explosive Warhead protruding from muzzle (hidden when empty until reloaded!)
+      if (state.clip > 0 || (state.reloading && state.reloadProgress > 0.55)) {
+        const loadSlide = state.reloading ? (1 - state.reloadProgress) * -0.25 : 0;
+        d(0.02, 0.06, -0.60 + loadSlide, Math.PI * 0.5, 0, 0, 0.068, 0.16, 0.068, 'awp_olive', [0.95, 1.02, 0.88], 'cyl');
+        d(0.02, 0.06, -0.74 + loadSlide, Math.PI * 0.5, 0, 0, 0.135, 0.22, 0.135, 'awp_olive', [0.90, 0.98, 0.82], 'sphere');
+        d(0.02, 0.06, -0.88 + loadSlide, -Math.PI * 0.5, 0, 0, 0.095, 0.18, 0.095, 'awp_olive', [0.85, 0.94, 0.78], 'taperUp');
+        d(0.02, 0.06, -0.97 + loadSlide, Math.PI * 0.5, 0, 0, 0.028, 0.05, 0.028, 'metal_chrome', [1, 1, 1], 'cyl');
+      }
+      // Dual vertical grips + hands
+      d(0.02, -0.05, -0.18, -0.12, 0, 0, 0.038, 0.13, 0.055, 'wood_ak', [1, 1, 1]);
+      d(0.02, -0.05,  0.08, -0.15, 0, 0, 0.038, 0.13, 0.055, 'wood_ak', [1, 1, 1]);
+      drawTacticalHand(renderer, rootMat, 0.048, -0.048, -0.175, -0.15, -0.10, -1.25, false, 'trigger', sleeveMat);
+      drawTacticalHand(renderer, rootMat, -0.015, -0.048, 0.085, 0.10, 0.35, 1.25, true, 'foregrip', sleeveMat);
 
     } else if (weaponId === 'deagle') {
       const slideKick = (state.recoil || 0) * 0.065;
@@ -340,9 +446,9 @@
       d(-0.016, 0.073, 0.04 + slideKick, 0, 0, 0, 0.009, 0.014, 0.014, 'metal_dark', [1, 1, 1]);
       d( 0.016, 0.073, 0.04 + slideKick, 0, 0, 0, 0.009, 0.014, 0.014, 'metal_dark', [1, 1, 1]);
       d(0, -0.068, 0.02, -0.28, 0, 0, 0.042, 0.135, 0.070, 'metal_dark', [0.72, 0.75, 0.80]);
-      d(0.0, -0.075, 0.03, -0.22, 0, 0, 0.080, 0.086, 0.105, 'metal_dark', [0.60, 0.64, 0.68], 'sphere');
-      d(0.05, -0.15, 0.22, Math.PI * 0.5 + 0.22, -0.18, 0, 0.086, 0.30, 0.088, sleeveMat, [1, 1, 1], 'cyl');
-      d(-0.07, -0.15, 0.22, Math.PI * 0.5 + 0.22,  0.22, 0, 0.082, 0.28, 0.084, sleeveMat, [1, 1, 1], 'cyl');
+      // Two-handed tactical pistol grip (Right trigger hand + Left support hand cupping grip)
+      drawTacticalHand(renderer, rootMat, 0.026, -0.058, 0.032, -0.22, -0.10, -1.25, false, 'trigger', sleeveMat);
+      drawTacticalHand(renderer, rootMat, -0.032, -0.068, 0.025, -0.18, 0.28, 1.25, true, 'foregrip', sleeveMat);
 
     } else if (weaponId === 'he') {
       d(0, 0.02, -0.02, 0.1, 0, -0.1, 0.105, 0.125, 0.105, 'awp_olive', [1.0, 1.05, 0.95], 'sphere');
@@ -350,8 +456,7 @@
       d(0, 0.095, -0.02, 0.1, 0, -0.1, 0.044, 0.042, 0.044, 'metal_gun', [1, 1, 1], 'cyl');
       d(0.052, 0.045, -0.02, 0.1, 0, -0.22, 0.016, 0.105, 0.024, 'metal_dark', [0.85, 0.88, 0.92]);
       d(-0.048, 0.095, -0.02, 0, 0, 0, 0.036, 0.036, 0.012, 'metal_chrome', [1.1, 1.1, 1.1], 'sphere');
-      d(0.0, -0.035, 0.01, 0.15, 0, -0.1, 0.092, 0.078, 0.105, 'metal_dark', [0.60, 0.64, 0.68], 'sphere');
-      d(0.05, -0.13, 0.20, Math.PI * 0.5 + 0.25, -0.15, 0, 0.088, 0.30, 0.090, sleeveMat, [1, 1, 1], 'cyl');
+      drawTacticalHand(renderer, rootMat, 0.036, -0.015, 0.005, -0.10, -0.12, -1.28, false, 'grenade', sleeveMat);
 
     } else if (weaponId === 'smoke') {
       d(0, 0.02, -0.02, 0.08, 0, -0.08, 0.078, 0.155, 0.078, 'metal_gun', [0.85, 0.92, 0.94], 'cyl');
@@ -359,8 +464,7 @@
       d(0, 0.112, -0.02, 0.08, 0, -0.08, 0.044, 0.036, 0.044, 'metal_dark', [0.9, 0.92, 0.95], 'cyl');
       d(0.045, 0.055, -0.02, 0.08, 0, -0.16, 0.014, 0.115, 0.022, 'metal_dark', [0.85, 0.88, 0.92]);
       d(-0.042, 0.112, -0.02, 0, 0, 0, 0.034, 0.034, 0.012, 'metal_chrome', [1.1, 1.1, 1.1], 'sphere');
-      d(0.0, -0.04, 0.01, 0.15, 0, -0.1, 0.092, 0.078, 0.105, 'metal_dark', [0.60, 0.64, 0.68], 'sphere');
-      d(0.05, -0.13, 0.20, Math.PI * 0.5 + 0.25, -0.15, 0, 0.088, 0.30, 0.090, sleeveMat, [1, 1, 1], 'cyl');
+      drawTacticalHand(renderer, rootMat, 0.032, -0.018, 0.005, -0.10, -0.12, -1.28, false, 'grenade', sleeveMat);
 
     } else if (weaponId === 'flash') {
       d(0, 0.02, -0.02, 0.08, 0, -0.08, 0.072, 0.150, 0.072, 'metal_chrome', [0.85, 0.88, 0.94], 'cyl');
@@ -369,22 +473,43 @@
       d(0, 0.108, -0.02, 0.08, 0, -0.08, 0.042, 0.036, 0.042, 'metal_dark', [0.9, 0.92, 0.95], 'cyl');
       d(0.042, 0.055, -0.02, 0.08, 0, -0.16, 0.014, 0.11, 0.022, 'metal_dark', [0.85, 0.88, 0.92]);
       d(-0.040, 0.108, -0.02, 0, 0, 0, 0.032, 0.032, 0.012, 'metal_chrome', [1.1, 1.1, 1.1], 'sphere');
-      d(0.0, -0.04, 0.01, 0.15, 0, -0.1, 0.092, 0.078, 0.105, 'metal_dark', [0.60, 0.64, 0.68], 'sphere');
-      d(0.05, -0.13, 0.20, Math.PI * 0.5 + 0.25, -0.15, 0, 0.088, 0.30, 0.090, sleeveMat, [1, 1, 1], 'cyl');
+      drawTacticalHand(renderer, rootMat, 0.032, -0.018, 0.005, -0.10, -0.12, -1.28, false, 'grenade', sleeveMat);
 
     } else {
-      d(0, -0.04, 0.02, 0.35, 0, -0.2, 0.036, 0.044, 0.14, 'metal_dark', [0.7, 0.72, 0.75]);
-      d(0, 0.005, -0.055, 0.35, 0, -0.2, 0.022, 0.082, 0.018, 'metal_gun', [1, 1, 1]);
-      d(0, 0.065, -0.18, 0.35, 0, -0.2, 0.010, 0.048, 0.22, 'metal_chrome', [1.05, 1.08, 1.12]);
-      d(0, 0.105, -0.29, 0.55, 0, -0.2, 0.009, 0.032, 0.07, 'metal_chrome', [1.05, 1.08, 1.12]);
-      d(0.0, -0.045, 0.03, 0.30, 0, -0.2, 0.078, 0.082, 0.105, 'metal_dark', [0.60, 0.64, 0.68], 'sphere');
-      d(0.05, -0.13, 0.20, Math.PI * 0.5 + 0.25, -0.15, 0, 0.088, 0.30, 0.090, sleeveMat, [1, 1, 1], 'cyl');
+      // --- Sculpted M9 Bayonet Combat Knife (Realistic Compact CS Proportions!) ---
+      M.fromTRS(_tmpM, 0.01, 0.05, -0.08, 0.28, -0.52, 0.44, 0.66, 0.66, 0.66);
+      const kMat = M.multiply(_aimM, rootMat, _tmpM);
+      const dk = (tx, ty, tz, rx, ry, rz, sx, sy, sz, mat, col, shape) =>
+        drawPart(renderer, kMat, tx, ty, tz, rx, ry, rz, sx, sy, sz, mat, col, false, shape || 'bevelBox');
+
+      // Pommel buttcap + Ribbed ergonomic oval grip handle (along knife local Y: -0.135 .. 0.00)
+      dk(0, -0.138, 0, 0, 0, 0, 0.035, 0.020, 0.045, 'metal_chrome', [0.95, 0.98, 1.0], 'cyl');
+      dk(0, -0.068, 0, 0, 0, 0, 0.032, 0.132, 0.041, 'metal_dark', [0.44, 0.48, 0.52], 'cyl');
+      for (let r = -2; r <= 2; r++) {
+        dk(0, -0.068 + r * 0.022, 0, 0, 0, 0, 0.036, 0.008, 0.045, 'awp_olive', [0.76, 0.82, 0.72], 'cyl');
+      }
+      // Sculpted Steel Crossguard (y = 0.00) + Iconic M9 Bayonet Barrel Ring on spine (+Z)
+      dk(0,  0.000, 0.004, 0, 0, 0, 0.022, 0.014, 0.098, 'metal_gun', [0.95, 0.98, 1.02], 'bevelBox');
+      dk(0,  0.000, 0.046, 0, 0, Math.PI * 0.5, 0.026, 0.018, 0.026, 'metal_chrome', [0.96, 0.98, 1.02], 'cyl');
+
+      // TRUE SCULPTED 3D HOLLOW-GROUND CLIP-POINT BLADE (base flush at y = 0.004, tip at y = 0.284!)
+      dk(0,  0.144, 0.000, 0, 0, 0, 0.012, 0.280, 0.050, 'metal_chrome', [1.10, 1.14, 1.20], 'blade');
+      // Dark fuller blood-groove inlaid cleanly along both blade flats
+      dk(0,  0.105, 0.008, 0, 0, 0, 0.013, 0.135, 0.009, 'metal_dark', [0.34, 0.38, 0.44], 'bevelBox');
+      // 5 Crisp Serrated Sawback Teeth seated flush along the upper spine (+Z = +0.024)
+      for (let t = 0; t < 5; t++) {
+        dk(0, 0.038 + t * 0.020, 0.024, 0, 0, 0, 0.007, 0.010, 0.009, 'metal_gun', [0.90, 0.94, 0.98], 'bevelBox');
+      }
+
+      // Articulated 5-Finger Saber-Grip Hand wrapping M9 Bayonet handle + Seamless Forearm + CQB Left Balance Hand
+      drawTacticalHand(renderer, kMat, 0.034, -0.068, 0.005, -0.18, -0.18, -1.42, false, 'knife', sleeveMat);
+      drawTacticalHand(renderer, rootMat, -0.30, -0.09, -0.04, 0.18, 0.42, 0.85, true, 'foregrip', sleeveMat);
     }
   }
 
   function renderWorldGrenade(renderer, g, timeSec, isShadow) {
     const spin = timeSec * 7.5 + (g.phase || 0);
-    const rootMat = M.fromTRS(M.mat4(), g.x, g.y, g.z, spin, spin * 0.7, 0, 1, 1, 1);
+    const rootMat = M.fromTRS(_gRoot, g.x, g.y, g.z, spin, spin * 0.7, 0, 1, 1, 1);
     if (g.kind === 'smoke') {
       drawPart(renderer, rootMat, 0, 0, 0, 0, 0, 0, 0.12, 0.24, 0.12, 'metal_gun', [0.85, 0.92, 0.96], isShadow, 'cyl');
       if (!isShadow) drawPart(renderer, rootMat, 0, 0.04, 0, 0, 0, 0, 0.128, 0.045, 0.128, 'visor_ct', [1, 1, 1], false, 'cyl');
@@ -397,9 +522,22 @@
     }
   }
 
+  function renderWorldRocket(renderer, rk, isShadow) {
+    const yaw = Math.atan2(rk.vx, rk.vz);
+    const pitch = -Math.atan2(rk.vy, Math.hypot(rk.vx, rk.vz) || 0.001);
+    const rootMat = M.fromTRS(_gRoot, rk.x, rk.y, rk.z, pitch, yaw, 0, 1, 1, 1);
+    // Stabilizer body + flared warhead + blazing thruster glow
+    drawPart(renderer, rootMat, 0, 0, -0.16, Math.PI * 0.5, 0, 0, 0.075, 0.45, 0.075, 'metal_gun', [0.9, 0.92, 0.95], isShadow, 'cyl');
+    drawPart(renderer, rootMat, 0, 0,  0.14, Math.PI * 0.5, 0, 0, 0.16, 0.28, 0.16, 'awp_olive', [0.95, 1.02, 0.85], isShadow, 'sphere');
+    if (!isShadow) {
+      drawPart(renderer, rootMat, 0, 0, -0.40, 0, 0, 0, 0.14, 0.14, 0.20, 'reticle_glow', [1.0, 0.72, 0.25], false, 'sphere');
+    }
+  }
+
   root.ProceduralModels = {
     renderCharacter,
     renderViewmodel,
     renderWorldGrenade,
+    renderWorldRocket,
   };
 })(window);

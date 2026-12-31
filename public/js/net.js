@@ -10,6 +10,7 @@
       this.Map = root.ShipMap;
       this.players = new Map();
       this.grenades = [];
+      this.rockets = [];
       this.smokes = [];
       this.nextId = 1;
       this.myId = 'local_player';
@@ -54,7 +55,7 @@
       return {
         id, name, team, isBot: !!isBot,
         x: sp.x, y: sp.y, z: sp.z, vx: 0, vy: 0, vz: 0,
-        yaw: sp.yaw, pitch: 0, crouch: false, hp: 100, alive: true,
+        yaw: sp.yaw, pitch: 0, crouch: false, lean: 0, grounded: true, hp: 100, alive: true,
         weapon: team === 'CT' ? 'm4a1' : 'ak47',
         kills: 0, deaths: 0, respawnAt: 0, spawnProtectUntil: Date.now() + 1600,
         wpIndex: Math.floor(Math.random() * this.Map.waypoints.length),
@@ -107,10 +108,10 @@
         const p = this.players.get(this.myId);
         if (!p || !p.alive) return;
         p.x = msg.x; p.y = msg.y; p.z = msg.z; p.yaw = msg.yaw; p.pitch = msg.pitch;
-        p.crouch = !!msg.crouch; if (msg.weapon) p.weapon = msg.weapon;
+        p.crouch = !!msg.crouch; p.lean = Number(msg.lean) || 0; if (msg.weapon) p.weapon = msg.weapon;
       } else if (msg.type === 'fire') {
         const p = this.players.get(this.myId);
-        if (p && p.alive) this.handleShot(p, msg.ox, msg.oy, msg.oz, msg.dx, msg.dy, msg.dz, msg.weapon || p.weapon);
+        if (p && p.alive) this.handleShot(p, msg.ox, msg.oy, msg.oz, msg.dx, msg.dy, msg.dz, msg.weapon || p.weapon, !!msg.heavy);
       } else if (msg.type === 'throw_grenade') {
         const p = this.players.get(this.myId);
         if (p && p.alive) this.spawnGrenade(p, msg.kind, msg.ox, msg.oy, msg.oz, msg.dx, msg.dy, msg.dz, msg.power);
@@ -129,11 +130,20 @@
       }
     }
 
-    handleShot(shooter, ox, oy, oz, dx, dy, dz, weaponId) {
+    handleShot(shooter, ox, oy, oz, dx, dy, dz, weaponId, heavyMelee) {
       if (this.roundOver) return;
       const w = this.Map.WEAPONS[weaponId] || this.Map.WEAPONS.m4a1;
       const len = Math.hypot(dx, dy, dz) || 1;
       dx /= len; dy /= len; dz /= len;
+      if (w.projectile === 'rocket') {
+        const spd = 34.0;
+        this.rockets.push({
+          id: 'r_' + (this.nextId++), ownerId: shooter.id, ownerName: shooter.name, ownerTeam: shooter.team,
+          x: ox + dx * 0.6, y: oy + dy * 0.6, z: oz + dz * 0.6,
+          vx: dx * spd, vy: dy * spd, vz: dz * spd, expiresAt: Date.now() + 4500,
+        });
+        return;
+      }
       const mapHit = this.Map.raycastMap(ox, oy, oz, dx, dy, dz, w.range);
       let hitT = mapHit ? mapHit.dist : w.range;
       let hitPlayer = null, hitHead = false;
@@ -147,13 +157,15 @@
         if (tB >= 0 && tB < hitT) { hitT = tB; hitPlayer = t; hitHead = false; }
       }
 
+      const ex = ox + dx * hitT, ey = oy + dy * hitT, ez = oz + dz * hitT;
       if (shooter.id !== this.myId) {
-        this.emit({ type: 'shot', id: shooter.id, weapon: w.id, ox, oy, oz, ex: ox + dx * hitT, ey: oy + dy * hitT, ez: oz + dz * hitT, hitPlayer: hitPlayer ? hitPlayer.id : null, headshot: hitHead });
+        this.emit({ type: 'shot', id: shooter.id, weapon: w.id, ox, oy, oz, ex, ey, ez, dx, dy, dz, hitPlayer: hitPlayer ? hitPlayer.id : null, headshot: hitHead, melee: !!w.melee });
       }
       if (hitPlayer && Date.now() >= hitPlayer.spawnProtectUntil) {
-        const dmg = Math.round(w.damage * (hitHead ? w.headMult : 1));
+        const baseDmg = (w.melee && heavyMelee) ? 105 : w.damage;
+        const dmg = Math.round(baseDmg * (hitHead ? w.headMult : 1));
         hitPlayer.hp = Math.max(0, hitPlayer.hp - dmg);
-        if (shooter.id === this.myId) this.emit({ type: 'hit_confirm', targetId: hitPlayer.id, damage: dmg, headshot: hitHead, killed: hitPlayer.hp <= 0 });
+        if (shooter.id === this.myId) this.emit({ type: 'hit_confirm', targetId: hitPlayer.id, damage: dmg, headshot: hitHead, killed: hitPlayer.hp <= 0, hx: ex, hy: ey, hz: ez, dx, dy, dz, melee: !!w.melee });
         if (hitPlayer.id === this.myId) this.emit({ type: 'damaged', hp: hitPlayer.hp, fromX: shooter.x, fromZ: shooter.z, damage: dmg, headshot: hitHead });
         if (hitPlayer.hp <= 0) this.recordKill(shooter, hitPlayer, w.shortName, hitHead);
       }
@@ -210,7 +222,7 @@
       this.lastTick = now;
 
       if (this.roundOver && now >= this.roundResetAt) {
-        this.scoreCT = this.scoreT = 0; this.roundOver = false; this.grenades.length = 0; this.smokes.length = 0;
+        this.scoreCT = this.scoreT = 0; this.roundOver = false; this.grenades.length = 0; this.rockets.length = 0; this.smokes.length = 0;
         for (const p of this.players.values()) { p.kills = 0; p.deaths = 0; this.respawn(p); }
         this.emit({ type: 'match_reset', scoreCT: 0, scoreT: 0 });
       }
@@ -237,7 +249,12 @@
           const desiredYaw = Math.atan2(dx, dz), desiredPitch = Math.atan2(dy, Math.hypot(dx, dz) || 0.001);
           let diff = desiredYaw - p.yaw; while (diff > Math.PI) diff -= Math.PI * 2; while (diff < -Math.PI) diff += Math.PI * 2;
           p.yaw += diff * Math.min(1, dt * 8); p.pitch += (desiredPitch - p.pitch) * Math.min(1, dt * 8);
-          if (now > p.strafeSwitchAt) { p.strafeDir = Math.random() < 0.5 ? -1 : 1; p.strafeSwitchAt = now + 700 + Math.random() * 1100; }
+          if (now > p.strafeSwitchAt) {
+            p.strafeDir = Math.random() < 0.5 ? -1 : 1;
+            p.crouch = Math.random() < 0.35;
+            if (p.grounded && Math.random() < 0.16) { p.vy = 7.4; p.grounded = false; }
+            p.strafeSwitchAt = now + 700 + Math.random() * 1100;
+          }
           const fwdF = bestDist > 16 ? 0.45 : (bestDist < 6 ? -0.45 : 0);
           p.vx = Math.sin(p.yaw) * spd * fwdF + Math.cos(p.yaw) * p.strafeDir * spd * 0.65;
           p.vz = Math.cos(p.yaw) * spd * fwdF - Math.sin(p.yaw) * p.strafeDir * spd * 0.65;
@@ -252,19 +269,66 @@
             this.handleShot(p, p.x, eyeY, p.z, Math.sin(p.yaw) * Math.cos(p.pitch) + (Math.random() - 0.5) * inc, Math.sin(p.pitch) + (Math.random() - 0.5) * inc, Math.cos(p.yaw) * Math.cos(p.pitch) + (Math.random() - 0.5) * inc, p.weapon);
           }
         } else {
+          p.crouch = false;
           const wp = this.Map.waypoints[p.wpIndex] || this.Map.waypoints[0];
-          const dx = wp.x - p.x, dz = wp.z - p.z, dist = Math.hypot(dx, dz);
-          if (dist < 1.6) p.wpIndex = Math.floor(Math.random() * this.Map.waypoints.length);
+          const dx = wp.x - p.x, dz = wp.z - p.z, dist = Math.hypot(dx, dz), dyWp = (wp.y || 0) - p.y;
+          if (dist < 1.6 && Math.abs(dyWp) < 1.2) p.wpIndex = Math.floor(Math.random() * this.Map.waypoints.length);
           else {
             let diff = Math.atan2(dx, dz) - p.yaw; while (diff > Math.PI) diff -= Math.PI * 2; while (diff < -Math.PI) diff += Math.PI * 2;
             p.yaw += diff * Math.min(1, dt * 6); p.pitch *= 0.85; p.vx = (dx / dist) * spd; p.vz = (dz / dist) * spd;
+            if (p.grounded && (dyWp > 0.35 || (wp.jump && dist < 3.0))) { p.vy = 7.9; p.grounded = false; }
           }
-          if (Math.hypot(p.x - p.lastX, p.z - p.lastZ) < 0.05) { p.stuckTimer += dt; if (p.stuckTimer > 0.7) { p.wpIndex = Math.floor(Math.random() * this.Map.waypoints.length); p.stuckTimer = 0; } } else p.stuckTimer = 0;
+          if (Math.hypot(p.x - p.lastX, p.z - p.lastZ) < 0.05) {
+            p.stuckTimer += dt;
+            if (p.stuckTimer > 0.35 && p.grounded) { p.vy = 7.8; p.grounded = false; }
+            if (p.stuckTimer > 0.9) { p.wpIndex = Math.floor(Math.random() * this.Map.waypoints.length); p.stuckTimer = 0; }
+          } else p.stuckTimer = 0;
           p.lastX = p.x; p.lastZ = p.z;
         }
         p.vy -= 22 * dt;
-        this.Map.resolvePlayerMove(p, { x: p.vx, y: p.vy, z: p.vz }, 0.36, 1.78, dt);
-        if (p.y < 0) { p.y = 0; p.vy = 0; }
+        p.grounded = this.Map.resolvePlayerMove(p, { x: p.vx, y: p.vy, z: p.vz }, 0.36, p.crouch ? 1.25 : 1.78, dt);
+        if (p.y < 0) { p.y = 0; p.vy = 0; p.grounded = true; }
+        p.airborne = !p.grounded;
+      }
+
+      // Step flying RPG-7 rockets
+      for (let i = this.rockets.length - 1; i >= 0; i--) {
+        const rk = this.rockets[i];
+        rk.vy -= 2.4 * dt;
+        const sx = rk.vx * dt, sy = rk.vy * dt, sz = rk.vz * dt;
+        const sDist = Math.hypot(sx, sy, sz);
+        let hitPos = null;
+        if (sDist > 1e-5) {
+          const dx = sx / sDist, dy = sy / sDist, dz = sz / sDist;
+          const mHit = this.Map.raycastMap(rk.x, rk.y, rk.z, dx, dy, dz, sDist + 0.15);
+          if (mHit) hitPos = { x: mHit.x, y: mHit.y, z: mHit.z };
+          for (const t of this.players.values()) {
+            if (!t.alive || t.id === rk.ownerId || t.team === rk.ownerTeam) continue;
+            const h = t.crouch ? 1.25 : 1.78;
+            const pt = this.Map.rayIntersectsBox(rk.x, rk.y, rk.z, dx, dy, dz, { minX: t.x - 0.45, maxX: t.x + 0.45, minY: t.y, maxY: t.y + h, minZ: t.z - 0.45, maxZ: t.z + 0.45 }, sDist + 0.2);
+            if (pt >= 0) { hitPos = { x: rk.x + dx * pt, y: rk.y + dy * pt, z: rk.z + dz * pt }; break; }
+          }
+        }
+        if (hitPos || now >= rk.expiresAt) {
+          const bx = hitPos ? hitPos.x : rk.x, by = hitPos ? hitPos.y : rk.y, bz = hitPos ? hitPos.z : rk.z;
+          this.rockets.splice(i, 1);
+          this.emit({ type: 'explode', x: bx, y: by, z: bz, radius: 8.2, heavy: true });
+          const owner = this.players.get(rk.ownerId);
+          for (const t of this.players.values()) {
+            if (!t.alive || (t.id !== rk.ownerId && t.team === rk.ownerTeam) || now < t.spawnProtectUntil) continue;
+            const dist = Math.hypot(t.x - bx, (t.y + 1) - by, t.z - bz);
+            if (dist > 8.2) continue;
+            const wall = dist > 0.4 && this.Map.raycastMap(bx, by + 0.15, bz, (t.x - bx) / dist, (t.y + 1 - by) / dist, (t.z - bz) / dist, dist - 0.3);
+            const dmg = Math.round(140 * (1 - dist / 8.2) * (wall ? 0.25 : 1) * (t.id === rk.ownerId ? 0.65 : 1));
+            if (dmg <= 0) continue;
+            t.hp = Math.max(0, t.hp - dmg);
+            if (t.id === this.myId) this.emit({ type: 'damaged', hp: t.hp, fromX: bx, fromZ: bz, damage: dmg });
+            if (rk.ownerId === this.myId && t.id !== this.myId) this.emit({ type: 'hit_confirm', targetId: t.id, damage: dmg, headshot: false, killed: t.hp <= 0 });
+            if (t.hp <= 0) this.recordKill(owner, t, 'RPG-7', false);
+          }
+        } else {
+          rk.x += sx; rk.y += sy; rk.z += sz;
+        }
       }
 
       const r = 0.12;
@@ -318,6 +382,7 @@
         type: 'state', t: now, scoreCT: this.scoreCT, scoreT: this.scoreT, botsPerTeam: this.botsPerTeam, winScore: this.winScore,
         players: Array.from(this.players.values()),
         grenades: this.grenades.map((g) => ({ id: g.id, kind: g.kind, x: g.x, y: g.y, z: g.z })),
+        rockets: this.rockets.map((rk) => ({ id: rk.id, x: rk.x, y: rk.y, z: rk.z, vx: rk.vx, vy: rk.vy, vz: rk.vz })),
         smokes: this.smokes.map((s) => ({ id: s.id, x: s.x, y: s.y, z: s.z, radius: s.radius, age: now - s.createdAt, rem: Math.max(0, s.until - now) })),
       });
     }

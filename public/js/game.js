@@ -22,6 +22,7 @@
   const hitmarkerEl = document.getElementById('hitmarker');
   const centerBannerEl = document.getElementById('centerBanner');
   const killFeedEl = document.getElementById('killFeed');
+  const perfBadgeEl = document.getElementById('perfBadge');
   const scoreboardEl = document.getElementById('scoreboard');
   const radarCanvas = document.getElementById('radarCanvas');
   const radarCtx = radarCanvas.getContext('2d');
@@ -31,6 +32,8 @@
   const playerNameEl = document.getElementById('playerName');
   const botSliderEl = document.getElementById('botCountSlider');
   const botValEl = document.getElementById('botCountVal');
+  const sensSliderEl = document.getElementById('sensSlider');
+  const sensValEl = document.getElementById('sensVal');
   const btnPlayEl = document.getElementById('btnPlay');
 
   const modeTabsEl = document.getElementById('modeTabs');
@@ -96,6 +99,8 @@
       castShadow: v.castShadow,
     });
   }
+  // Merge all static map geometry into 1 Shadow Mega-Batch + 1 Lit Batch per material (~90% fewer draw calls!)
+  renderer.buildStaticBatches(staticDrawItems);
 
   // =========================================================================
   // Game State
@@ -114,17 +119,39 @@
   let serverLanIPs = [];
   let serverPort = 3000;
   let lanServerOnline = false;
+  let mouseSens = 1.0;
+  try {
+    const savedSens = parseFloat(localStorage.getItem('htmlcs_mouse_sens'));
+    if (!isNaN(savedSens) && savedSens >= 0.2 && savedSens <= 3.0) mouseSens = savedSens;
+  } catch (e) {}
+  sensSliderEl.value = mouseSens.toFixed(2);
+  sensValEl.textContent = mouseSens.toFixed(2);
+
+  function setMouseSens(val, showToast) {
+    mouseSens = Math.round(M.clamp(val, 0.2, 3.0) * 100) / 100;
+    sensSliderEl.value = mouseSens.toFixed(2);
+    sensValEl.textContent = mouseSens.toFixed(2);
+    try { localStorage.setItem('htmlcs_mouse_sens', mouseSens.toFixed(2)); } catch (e) {}
+    if (showToast) showBanner(`鼠标灵敏度: ${mouseSens.toFixed(2)}`, 1000);
+  }
+  sensSliderEl.addEventListener('input', () => setMouseSens(parseFloat(sensSliderEl.value), false));
 
   const me = {
     id: null,
     name: '特种兵01',
     team: 'CT',
     x: 0, y: 0.05, z: -24,
+    smoothY: 0.05,
     vx: 0, vy: 0, vz: 0,
     yaw: 0, pitch: 0,
+    strafeRoll: 0,
     eyeH: 1.62,
     crouch: false,
     crouchToggled: false,
+    lean: 0,
+    leanOffsetX: 0,
+    leanOffsetZ: 0,
+    airCrouched: false,
     grounded: true,
     hp: 100,
     alive: true,
@@ -138,6 +165,9 @@
       m4a1: { clip: 30, res: 90 },
       ak47: { clip: 30, res: 90 },
       awp: { clip: 10, res: 30 },
+      p90: { clip: 50, res: 150 },
+      shotgun: { clip: 7, res: 35 },
+      rpg: { clip: 1, res: 4 },
       deagle: { clip: 7, res: 35 },
       knife: { clip: 0, res: 0 },
       he: { clip: 1, res: 0 },
@@ -174,20 +204,24 @@
     ],
   };
 
-  // Remote players, grenades & smokes
+  // Remote players, grenades, flying rockets & smokes
   const remotePlayers = new Map();
   let worldGrenades = [];
+  let worldRockets = [];
   let worldSmokes = [];
   let lastScoreboardData = [];
   let scoreCT = 0, scoreT = 0;
 
   // Visual FX arrays
-  const tracers = [];   // { ox, oy, oz, ex, ey, ez, life, maxLife, color }
-  const particles = []; // { x, y, z, vx, vy, vz, size, life, maxLife, color, dark, shell }
-  const decals = [];    // bullet holes on containers & crates (ring buffer max 60)
+  const tracers = [];     // { ox, oy, oz, ex, ey, ez, life, maxLife, color }
+  const particles = [];   // { x, y, z, vx, vy, vz, size, life, maxLife, color, dark, shell, blood }
+  const decals = [];      // bullet holes on containers & crates (ring buffer max 60)
+  const bloodDecals = []; // arterial blood splatters on deck & walls behind hit enemies (max 45)
   let cameraShake = 0;
   let flashAlpha = 0;
   let muzzleStarTimer = 0;
+  let muzzleFlashSeed = 0;
+  let muzzleFlashRot = 0;
   let killStreak = 0;
   let lastKillAt = 0;
   let streakTimer = null;
@@ -247,7 +281,7 @@
         joined = true;
         hideLobbyError();
         me.team = msg.team;
-        me.x = msg.x; me.y = msg.y; me.z = msg.z;
+        me.x = msg.x; me.y = msg.y; me.z = msg.z; me.smoothY = msg.y;
         me.vx = me.vy = me.vz = 0;
         me.yaw = msg.yaw; me.pitch = 0;
         me.hp = msg.hp; me.alive = true;
@@ -264,7 +298,7 @@
         lockPointer();
       } else if (msg.type === 'respawn') {
         if (msg.id === me.id) {
-          me.x = msg.x; me.y = msg.y; me.z = msg.z;
+          me.x = msg.x; me.y = msg.y; me.z = msg.z; me.smoothY = msg.y;
           me.vx = me.vy = me.vz = 0;
           me.yaw = msg.yaw; me.pitch = 0;
           me.hp = msg.hp; me.alive = true;
@@ -289,6 +323,7 @@
         scoreTEl.textContent = scoreT;
         lastScoreboardData = msg.players || [];
         worldGrenades = msg.grenades || [];
+        worldRockets = msg.rockets || [];
         worldSmokes = msg.smokes || [];
 
         const seen = new Set();
@@ -305,14 +340,14 @@
               id: p.id, name: p.name, team: p.team, isBot: p.isBot,
               x: p.x, y: p.y, z: p.z, tx: p.x, ty: p.y, tz: p.z,
               yaw: p.yaw, tyaw: p.yaw, pitch: p.pitch, tpitch: p.pitch,
-              crouch: p.crouch, hp: p.hp, alive: p.alive, weapon: p.weapon,
+              crouch: p.crouch, lean: p.lean || 0, tlean: p.lean || 0, airborne: !!p.airborne, hp: p.hp, alive: p.alive, weapon: p.weapon,
               moveSpeed: 0, animPhase: Math.random() * 6.28, lastFiredAt: 0,
             };
             remotePlayers.set(p.id, rp);
           } else {
             rp.tx = p.x; rp.ty = p.y; rp.tz = p.z;
             rp.tyaw = p.yaw; rp.tpitch = p.pitch;
-            rp.crouch = p.crouch; rp.hp = p.hp; rp.alive = p.alive;
+            rp.crouch = p.crouch; rp.tlean = p.lean || 0; rp.airborne = !!p.airborne; rp.hp = p.hp; rp.alive = p.alive;
             rp.weapon = p.weapon; rp.team = p.team; rp.name = p.name;
           }
         }
@@ -321,14 +356,28 @@
         }
         if (!scoreboardEl.classList.contains('hidden')) renderScoreboard();
       } else if (msg.type === 'shot') {
-        spawnTracer(msg.ox, msg.oy, msg.oz, msg.ex, msg.ey, msg.ez, [1.0, 0.85, 0.45]);
-        spawnImpactParticles(msg.ex, msg.ey, msg.ez, msg.hitPlayer ? [0.95, 0.18, 0.12] : [1.0, 0.82, 0.42], msg.hitPlayer ? 9 : 6);
+        if (!msg.melee) spawnTracer(msg.ox, msg.oy, msg.oz, msg.ex, msg.ey, msg.ez, [1.0, 0.85, 0.45]);
+        if (msg.hitPlayer) {
+          spawnBloodSplatter(msg.ex, msg.ey, msg.ez, msg.dx || 0, msg.dy || 0, msg.dz || 0, !!msg.headshot, !!msg.melee);
+        } else if (!msg.melee) {
+          spawnImpactParticles(msg.ex, msg.ey, msg.ez, [1.0, 0.82, 0.42], 6);
+          if (inGame) {
+            const idist = Math.hypot(msg.ex - me.x, msg.ey - (me.y + me.eyeH), msg.ez - me.z);
+            if (idist < 22) sound.playImpact('metal', idist, calcStereoPan(msg.ex, msg.ez));
+          }
+        }
         const rp = remotePlayers.get(msg.id);
-        if (rp) rp.lastFiredAt = performance.now();
+        if (rp) {
+          rp.lastFiredAt = performance.now();
+          if (!msg.melee) { rp.flashTimer = 0.065; rp.flashSeed = Math.random() * 10; }
+        }
         const d = Math.hypot(msg.ox - me.x, msg.oy - (me.y + me.eyeH), msg.oz - me.z);
-        if (inGame) sound.playShot(msg.weapon, d);
+        if (inGame) sound.playShot(msg.weapon, d, calcStereoPan(msg.ox, msg.oz));
       } else if (msg.type === 'hit_confirm') {
-        sound.playHit(msg.headshot, msg.killed);
+        sound.playHit(msg.headshot, msg.killed, !!msg.melee);
+        if (typeof msg.hx === 'number') {
+          spawnBloodSplatter(msg.hx, msg.hy, msg.hz, msg.dx || 0, msg.dy || 0, msg.dz || 0, !!msg.headshot, !!msg.melee || !!msg.killed);
+        }
         hitmarkerEl.classList.add('show');
         hitmarkerEl.classList.toggle('hs', !!msg.headshot);
         clearTimeout(hitmarkerTimer);
@@ -378,19 +427,22 @@
         addChatLine({ system: true, text: '新回合已开始！运输船全员重新部署！' });
       } else if (msg.type === 'grenade_bounce') {
         const d = Math.hypot(msg.x - me.x, msg.y - (me.y + me.eyeH), msg.z - me.z);
-        if (inGame) sound.playBounce(d);
+        if (inGame) sound.playBounce(d, calcStereoPan(msg.x, msg.z));
+      } else if (msg.type === 'rocket_launch') {
+        const d = Math.hypot(msg.x - me.x, msg.y - (me.y + me.eyeH), msg.z - me.z);
+        if (inGame) sound.playShot('rpg', d, calcStereoPan(msg.x, msg.z));
       } else if (msg.type === 'explode') {
         const d = Math.hypot(msg.x - me.x, msg.y - (me.y + me.eyeH), msg.z - me.z);
         if (inGame) {
-          sound.playExplosion(d);
-          cameraShake = Math.max(cameraShake, Math.max(0, 1 - d / 16) * 0.42);
+          sound.playExplosion(d, calcStereoPan(msg.x, msg.z));
+          cameraShake = Math.max(cameraShake, Math.max(0, 1 - d / (msg.heavy ? 22 : 16)) * (msg.heavy ? 0.65 : 0.42));
         }
         renderer.muzzleLight.pos = [msg.x, msg.y + 0.8, msg.z];
-        renderer.muzzleLight.intensity = 16.0;
-        spawnExplosionFX(msg.x, msg.y, msg.z);
+        renderer.muzzleLight.intensity = msg.heavy ? 24.0 : 16.0;
+        spawnExplosionFX(msg.x, msg.y, msg.z, msg.heavy);
       } else if (msg.type === 'smoke_deploy') {
         const d = Math.hypot(msg.x - me.x, msg.y - (me.y + me.eyeH), msg.z - me.z);
-        if (inGame) sound.playSmoke(d);
+        if (inGame) sound.playSmoke(d, calcStereoPan(msg.x, msg.z));
       } else if (msg.type === 'flash_pop') {
         handleFlashPop(msg.x, msg.y, msg.z);
       } else if (msg.type === 'chat') {
@@ -698,6 +750,7 @@
     } else if (e.button === 2) {
       const w = MapData.WEAPONS[me.weapon];
       if (w && w.grenade) tryThrowGrenade('lob');
+      else if (w && w.melee) tryFire(true);
       else toggleScope();
     }
   });
@@ -710,8 +763,8 @@
 
   window.addEventListener('mousemove', (e) => {
     if (!pointerLocked || !me.alive) return;
-    // Scale mouse sensitivity smoothly with current FOV magnification
-    const sens = 0.0022 * (me.currentFov / 74);
+    // Scale mouse sensitivity smoothly with user setting & current FOV magnification
+    const sens = 0.0022 * mouseSens * (me.currentFov / 74);
     me.yaw -= e.movementX * sens;
     me.pitch = M.clamp(me.pitch - e.movementY * sens, -1.42, 1.42);
     me.swayX = M.clamp(me.swayX - e.movementX * 0.00025, -0.028, 0.028);
@@ -767,13 +820,17 @@
       if (me.ammo.smoke.clip > 0) switchWeapon('smoke');
     } else if (e.code === 'Digit6' || e.code === 'Numpad6') {
       if (me.ammo.flash.clip > 0) switchWeapon('flash');
-    } else if (e.code === 'KeyQ' && !e.repeat) {
+    } else if (e.code === 'KeyF' && !e.repeat) {
       if (me.prevWeapon && me.prevWeapon !== me.weapon) {
         const pw = MapData.WEAPONS[me.prevWeapon];
         if (pw && (!pw.grenade || me.ammo[me.prevWeapon].clip > 0)) switchWeapon(me.prevWeapon);
       }
     } else if (e.code === 'KeyR') {
       startReload();
+    } else if (e.code === 'BracketLeft') {
+      setMouseSens(mouseSens - 0.1, true);
+    } else if (e.code === 'BracketRight') {
+      setMouseSens(mouseSens + 0.1, true);
     } else if (e.code === 'KeyB') {
       document.exitPointerLock();
       lobbyEl.classList.remove('hidden');
@@ -944,6 +1001,72 @@
     if (decals.length > 60) decals.shift();
   }
 
+  function addBloodDecal(x, y, z, nx, ny, nz, size) {
+    const isFloor = Math.abs(ny) > 0.7;
+    bloodDecals.push({
+      x: x + nx * 0.012, y: y + ny * 0.012, z: z + nz * 0.012,
+      nx, ny, nz,
+      size: size || (isFloor ? (0.42 + Math.random() * 0.34) : (0.58 + Math.random() * 0.44)),
+      rot: isFloor ? Math.random() * Math.PI * 2 : (Math.random() - 0.5) * 0.26,
+      variant: isFloor ? 2 : (Math.random() < 0.5 ? 0 : 1),
+      age: 0,
+    });
+    if (bloodDecals.length > 48) bloodDecals.shift();
+  }
+
+  /**
+   * Realistic Multi-Layered Blood Splatter (Fine Crimson Spray Mist + Velocity-Stretched Arterial Streaks + Textured Organic Wall/Deck Splatters!)
+   */
+  function spawnBloodSplatter(x, y, z, dx, dy, dz, headshot, heavy) {
+    const count = headshot ? 28 : (heavy ? 24 : 15);
+    const mistCount = headshot ? 3 : (heavy ? 2 : 2);
+
+    // 1. Tight dark-crimson arterial aerosol spray mist (rendered via FBM volumetric shader)
+    for (let i = 0; i < mistCount; i++) {
+      particles.push({
+        x: x + (Math.random() - 0.5) * 0.12,
+        y: y + (Math.random() - 0.5) * 0.12,
+        z: z + (Math.random() - 0.5) * 0.12,
+        vx: dx * (1.3 + Math.random() * 1.4) + (Math.random() - 0.5) * 0.9,
+        vy: 0.15 + (Math.random() - 0.5) * 0.65,
+        vz: dz * (1.3 + Math.random() * 1.4) + (Math.random() - 0.5) * 0.9,
+        size: (headshot ? 0.32 : 0.22) + Math.random() * 0.14,
+        life: 0.28 + Math.random() * 0.16,
+        maxLife: 0.44,
+        color: [0.42, 0.02, 0.025],
+        dark: true,
+      });
+    }
+
+    // 2. High-speed directional arterial blood streaks (velocity-aligned organic splashes!)
+    for (let i = 0; i < count; i++) {
+      const fwdPush = i < count * 0.68 ? (2.6 + Math.random() * 4.2) : (-0.8 + Math.random() * 1.5);
+      const darkShade = 0.36 + Math.random() * 0.34;
+      particles.push({
+        x: x + (Math.random() - 0.5) * 0.10,
+        y: y + (Math.random() - 0.5) * 0.10,
+        z: z + (Math.random() - 0.5) * 0.10,
+        vx: dx * fwdPush + (Math.random() - 0.5) * 2.6,
+        vy: dy * fwdPush + 0.5 + Math.random() * 2.4,
+        vz: dz * fwdPush + (Math.random() - 0.5) * 2.6,
+        size: (headshot ? 0.036 : 0.028) + Math.random() * 0.028,
+        life: 0.38 + Math.random() * 0.34,
+        maxLife: 0.72,
+        color: [darkShade, 0.015, 0.02],
+        blood: true,
+      });
+    }
+
+    // 3. Classic CS Wall Blood Splatter! Cast ray behind victim onto nearby container/crate (< 4.2m)
+    const dirLen = Math.hypot(dx, dy, dz);
+    if (dirLen > 0.1) {
+      const wallHit = MapData.raycastMap(x, y, z, dx / dirLen, dy / dirLen, dz / dirLen, 4.2);
+      if (wallHit) {
+        addBloodDecal(wallHit.x, wallHit.y, wallHit.z, wallHit.nx, wallHit.ny, wallHit.nz, headshot ? (0.85 + Math.random() * 0.35) : (0.58 + Math.random() * 0.32));
+      }
+    }
+  }
+
   function spawnShellCasing() {
     const rightX = -Math.cos(me.yaw), rightZ = Math.sin(me.yaw);
     const fwdX = Math.sin(me.yaw), fwdZ = Math.cos(me.yaw);
@@ -973,9 +1096,9 @@
     me.recoil = 0.8;
     sound.playThrow();
 
-    const ox = me.x;
-    const oy = me.y + me.eyeH - 0.1;
-    const oz = me.z;
+    const ox = me.x + me.leanOffsetX;
+    const oy = me.y + me.eyeH - 0.1 - Math.abs(me.lean) * 0.08;
+    const oz = me.z + me.leanOffsetZ;
     const dx = Math.sin(me.yaw) * Math.cos(me.pitch);
     const dy = Math.sin(me.pitch);
     const dz = Math.cos(me.yaw) * Math.cos(me.pitch);
@@ -991,43 +1114,46 @@
     }, 260);
   }
 
-  function spawnExplosionFX(x, y, z) {
+  function spawnExplosionFX(x, y, z, heavy) {
+    const mult = heavy ? 1.5 : 1.0;
     // Bright fire core & flying sparks
-    for (let i = 0; i < 26; i++) {
+    for (let i = 0; i < Math.round(26 * mult); i++) {
       const a = Math.random() * Math.PI * 2;
-      const spd = 2.5 + Math.random() * 8.5;
+      const spd = (2.5 + Math.random() * 8.5) * mult;
       particles.push({
         x, y: y + 0.25, z,
         vx: Math.cos(a) * spd,
-        vy: 2.2 + Math.random() * 7.5,
+        vy: (2.2 + Math.random() * 7.5) * mult,
         vz: Math.sin(a) * spd,
-        size: 0.14 + Math.random() * 0.22,
-        life: 0.42 + Math.random() * 0.35,
-        maxLife: 0.78,
-        color: i < 12 ? [1.0, 0.72, 0.20] : [1.0, 0.35, 0.08],
+        size: (0.14 + Math.random() * 0.24) * mult,
+        life: 0.45 + Math.random() * 0.40,
+        maxLife: 0.85,
+        color: i < 16 ? [1.0, 0.74, 0.20] : [1.0, 0.32, 0.06],
       });
     }
     // Dark billowing blast smoke puffs
-    for (let i = 0; i < 14; i++) {
+    for (let i = 0; i < Math.round(14 * mult); i++) {
       const a = Math.random() * Math.PI * 2;
-      const spd = 1.0 + Math.random() * 3.8;
+      const spd = (1.0 + Math.random() * 3.8) * mult;
       particles.push({
-        x: x + (Math.random() - 0.5) * 0.8,
-        y: y + 0.4,
-        z: z + (Math.random() - 0.5) * 0.8,
+        x: x + (Math.random() - 0.5) * 0.9 * mult,
+        y: y + 0.45,
+        z: z + (Math.random() - 0.5) * 0.9 * mult,
         vx: Math.cos(a) * spd,
-        vy: 1.5 + Math.random() * 3.0,
+        vy: 1.6 + Math.random() * 3.2,
         vz: Math.sin(a) * spd,
-        size: 0.9 + Math.random() * 0.9,
-        life: 1.1 + Math.random() * 0.7,
-        maxLife: 1.8,
-        color: [0.22, 0.22, 0.24],
+        size: (0.95 + Math.random() * 0.95) * mult,
+        life: 1.2 + Math.random() * 0.8,
+        maxLife: 2.0,
+        color: [0.20, 0.20, 0.22],
         dark: true,
       });
     }
   }
 
-  function tryFire() {
+  let lastKnifeHeavy = false;
+
+  function tryFire(heavyMelee) {
     if (!me.alive || me.reloading || !pointerLocked) return;
     const now = performance.now();
     if (now < me.nextFireAt) return;
@@ -1040,6 +1166,8 @@
         return;
       }
       a.clip--;
+    } else {
+      lastKnifeHeavy = !!heavyMelee;
     }
 
     // Reset spray counter if player paused firing (> 380ms) for crisp tap/burst accuracy
@@ -1048,8 +1176,8 @@
     me.sprayCount = Math.min(20, me.sprayCount + 1);
     me.lastShotAt = now;
 
-    me.nextFireAt = now + w.fireRate * 1000;
-    me.recoil = Math.min(1.0, me.recoil + (w.melee ? 0.9 : (w.id === 'awp' ? 1.0 : 0.48)));
+    me.nextFireAt = now + (w.melee && heavyMelee ? 760 : w.fireRate * 1000);
+    me.recoil = Math.min(1.0, me.recoil + (w.melee ? 1.0 : (w.id === 'awp' ? 1.0 : 0.48)));
 
     // Authentic CS inaccuracy: pinpoint first-shot when still/counter-strafed, high penalty when moving or airborne!
     const speed = Math.hypot(me.vx, me.vz);
@@ -1059,9 +1187,9 @@
     if (me.crouch) spread *= 0.55;
     if (me.zoomStage > 0) spread *= (w.scopeStyle === 'sniper' ? 0.08 : 0.38);
 
-    const ox = me.x;
-    const oy = me.y + me.eyeH;
-    const oz = me.z;
+    const ox = me.x + me.leanOffsetX;
+    const oy = me.y + me.eyeH - Math.abs(me.lean) * 0.08;
+    const oz = me.z + me.leanOffsetZ;
 
     // Apply CS spray pattern offset + dynamic spread
     const pat = SPRAY_PATTERNS[w.id];
@@ -1082,49 +1210,82 @@
       me.yaw += (Math.random() - 0.5) * w.recoilYaw * recoilScale;
     }
 
-    // Sound & Muzzle Flash Light
+    // Sound & Muzzle Flash Light + randomized starburst flash seed
     sound.playShot(w.id, 0);
     if (!w.melee) {
+      muzzleFlashSeed = Math.random() * 12.0;
+      muzzleFlashRot = Math.random() * Math.PI * 2;
       renderer.muzzleLight.pos = [ox + dx * 0.8, oy + dy * 0.8, oz + dz * 0.8];
-      renderer.muzzleLight.intensity = w.id === 'm4a1' ? 2.4 : 5.4;
+      renderer.muzzleLight.intensity = w.id === 'm4a1' ? 2.4 : (w.id === 'rpg' ? 9.5 : 5.4);
     }
 
-    // Client-side immediate visual tracer, shell casing, barrel smoke & material-aware impacts
-    const hit = MapData.raycastMap(ox, oy, oz, dx, dy, dz, w.range);
-    const ex = hit ? hit.x : ox + dx * w.range;
-    const ey = hit ? hit.y : oy + dy * w.range;
-    const ez = hit ? hit.z : oz + dz * w.range;
-
-    if (!w.melee) {
-      const rightX = -Math.cos(me.yaw);
-      const rightZ = Math.sin(me.yaw);
-      spawnTracer(ox + rightX * 0.16 + dx * 0.65, oy - 0.10 + dy * 0.65, oz + rightZ * 0.16 + dz * 0.65, ex, ey, ez, [1.0, 0.92, 0.58]);
+    // RPG-7 Rocket Launch (projectile handled authoritatively by server/local engine!)
+    if (w.projectile === 'rocket') {
+      cameraShake = Math.max(cameraShake, 0.22);
+      muzzleStarTimer = 0.09;
+      // Backblast smoke puff
+      particles.push({
+        x: ox + dx * 0.8, y: oy - 0.05 + dy * 0.8, z: oz + dz * 0.8,
+        vx: dx * 1.2, vy: 0.6, vz: dz * 1.2,
+        size: 0.55, life: 0.65, maxLife: 0.65, color: [0.72, 0.74, 0.78], dark: true,
+      });
+      net.send({ type: 'fire', weapon: w.id, ox, oy, oz, dx, dy, dz, heavy: !!heavyMelee });
+    } else if (w.pellets && w.pellets > 1) {
+      // Multi-pellet Shotgun (XM1014 fires 8 buckshot pellets in a cone!)
+      const rightX = -Math.cos(me.yaw), rightZ = Math.sin(me.yaw);
       spawnShellCasing();
-      muzzleStarTimer = w.id === 'm4a1' ? 0.032 : 0.055;
-      // Subtle gun-smoke wisp from barrel on rapid fire
-      if (shotIdx >= 2) {
-        particles.push({
-          x: ox + rightX * 0.16 + dx * 0.9, y: oy - 0.09 + dy * 0.9, z: oz + rightZ * 0.16 + dz * 0.9,
-          vx: (Math.random() - 0.5) * 0.3, vy: 0.45, vz: (Math.random() - 0.5) * 0.3,
-          size: 0.14, life: 0.38, maxLife: 0.38, color: [0.75, 0.78, 0.82], dark: true,
-        });
+      muzzleStarTimer = 0.065;
+      for (let p = 0; p < w.pellets; p++) {
+        const py = me.yaw + (Math.random() - 0.5) * spread * 1.5;
+        const pp = me.pitch + (Math.random() - 0.5) * spread * 1.5;
+        const pdx = Math.sin(py) * Math.cos(pp), pdy = Math.sin(pp), pdz = Math.cos(py) * Math.cos(pp);
+        const phit = MapData.raycastMap(ox, oy, oz, pdx, pdy, pdz, w.range);
+        const pex = phit ? phit.x : ox + pdx * w.range;
+        const pey = phit ? phit.y : oy + pdy * w.range;
+        const pez = phit ? phit.z : oz + pdz * w.range;
+        spawnTracer(ox + rightX * 0.16 + pdx * 0.6, oy - 0.10 + pdy * 0.6, oz + rightZ * 0.16 + pdz * 0.6, pex, pey, pez, [1.0, 0.88, 0.50]);
+        if (phit) {
+          spawnImpactParticles(phit.x + phit.nx * 0.03, phit.y + phit.ny * 0.03, phit.z + phit.nz * 0.03, [1.0, 0.84, 0.44], 2);
+          if (p % 2 === 0) addBulletDecal(phit.x, phit.y, phit.z, phit.nx, phit.ny, phit.nz);
+        }
+        net.send({ type: 'fire', weapon: w.id, ox, oy, oz, dx: pdx, dy: pdy, dz: pdz });
       }
-      if (hit) {
-        const isWood = hit.box && hit.box.mat === 'crate_wood';
-        const sparkCol = isWood ? [0.76, 0.56, 0.32] : [1.0, 0.86, 0.44];
-        spawnImpactParticles(hit.x + hit.nx * 0.03, hit.y + hit.ny * 0.03, hit.z + hit.nz * 0.03, sparkCol, isWood ? 6 : 9);
-        // Dust puff on impact
-        particles.push({
-          x: hit.x + hit.nx * 0.06, y: hit.y + hit.ny * 0.06, z: hit.z + hit.nz * 0.06,
-          vx: hit.nx * 0.5, vy: 0.35, vz: hit.nz * 0.5,
-          size: 0.28, life: 0.45, maxLife: 0.45, color: isWood ? [0.68, 0.54, 0.38] : [0.55, 0.58, 0.62], dark: true,
-        });
-        addBulletDecal(hit.x, hit.y, hit.z, hit.nx, hit.ny, hit.nz);
-      }
-    }
+    } else {
+      // Standard Hitscan Rifle / SMG / Sniper / Pistol / Knife
+      const hit = MapData.raycastMap(ox, oy, oz, dx, dy, dz, w.range);
+      const ex = hit ? hit.x : ox + dx * w.range;
+      const ey = hit ? hit.y : oy + dy * w.range;
+      const ez = hit ? hit.z : oz + dz * w.range;
 
-    // Send authoritative shot to server
-    net.send({ type: 'fire', weapon: w.id, ox, oy, oz, dx, dy, dz });
+      if (!w.melee) {
+        const rightX = -Math.cos(me.yaw);
+        const rightZ = Math.sin(me.yaw);
+        spawnTracer(ox + rightX * 0.16 + dx * 0.65, oy - 0.10 + dy * 0.65, oz + rightZ * 0.16 + dz * 0.65, ex, ey, ez, [1.0, 0.92, 0.58]);
+        spawnShellCasing();
+        if (w.id !== 'awp') sound.playShellClink();
+        muzzleStarTimer = w.id === 'm4a1' ? 0.032 : 0.055;
+        if (shotIdx >= 2) {
+          particles.push({
+            x: ox + rightX * 0.16 + dx * 0.9, y: oy - 0.09 + dy * 0.9, z: oz + rightZ * 0.16 + dz * 0.9,
+            vx: (Math.random() - 0.5) * 0.3, vy: 0.45, vz: (Math.random() - 0.5) * 0.3,
+            size: 0.14, life: 0.38, maxLife: 0.38, color: [0.75, 0.78, 0.82], dark: true,
+          });
+        }
+        if (hit) {
+          const isWood = hit.box && hit.box.mat === 'crate_wood';
+          const sparkCol = isWood ? [0.76, 0.56, 0.32] : [1.0, 0.86, 0.44];
+          spawnImpactParticles(hit.x + hit.nx * 0.03, hit.y + hit.ny * 0.03, hit.z + hit.nz * 0.03, sparkCol, isWood ? 6 : 9);
+          sound.playImpact(isWood ? 'wood' : 'metal', hit.dist, calcStereoPan(hit.x, hit.z));
+          particles.push({
+            x: hit.x + hit.nx * 0.06, y: hit.y + hit.ny * 0.06, z: hit.z + hit.nz * 0.06,
+            vx: hit.nx * 0.5, vy: 0.35, vz: hit.nz * 0.5,
+            size: 0.28, life: 0.45, maxLife: 0.45, color: isWood ? [0.68, 0.54, 0.38] : [0.55, 0.58, 0.62], dark: true,
+          });
+          addBulletDecal(hit.x, hit.y, hit.z, hit.nx, hit.ny, hit.nz);
+        }
+      }
+      net.send({ type: 'fire', weapon: w.id, ox, oy, oz, dx, dy, dz, heavy: !!heavyMelee });
+    }
 
     // Auto unscope after AWP shot
     if (w.id === 'awp' && me.zoomStage > 0) {
@@ -1181,7 +1342,7 @@
 
     // Reload key hint state
     if (w.melee || w.grenade) {
-      reloadKeyHintEl.innerHTML = '<kbd>Q</kbd> 切回武器';
+      reloadKeyHintEl.innerHTML = '<kbd>F</kbd> 切回武器';
       reloadKeyHintEl.className = 'reload-key-hint';
     } else if (me.reloading) {
       reloadKeyHintEl.innerHTML = '换弹中...';
@@ -1300,15 +1461,12 @@
       radarCtx.fill();
     }
 
-    // Teammates & firing enemies
+    // Teammates only on radar (never show enemies!)
     for (const rp of remotePlayers.values()) {
-      if (!rp.alive) continue;
-      const isMate = rp.team === me.team;
-      const recentlyFired = now - rp.lastFiredAt < 1800;
-      if (!isMate && !recentlyFired) continue;
-      radarCtx.fillStyle = isMate ? '#4fd1c5' : '#fc8181';
+      if (!rp.alive || rp.team !== me.team) continue;
+      radarCtx.fillStyle = '#4fd1c5';
       radarCtx.beginPath();
-      radarCtx.arc(toRX(rp.x), toRY(rp.z), isMate ? 3.5 : 3.2, 0, Math.PI * 2);
+      radarCtx.arc(toRX(rp.x), toRY(rp.z), 3.6, 0, Math.PI * 2);
       radarCtx.fill();
     }
 
@@ -1330,6 +1488,26 @@
 
   function escapeHtml(s) {
     return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  }
+
+  // 3D Stereo Panning helper (-1 left .. +1 right relative to player view direction)
+  function calcStereoPan(wx, wz) {
+    const dx = wx - me.x, dz = wz - me.z;
+    const len = Math.hypot(dx, dz);
+    if (len < 0.25) return 0;
+    const rightX = -Math.cos(me.yaw), rightZ = Math.sin(me.yaw);
+    return M.clamp((dx * rightX + dz * rightZ) / len, -0.9, 0.9);
+  }
+
+  // Detect exact surface beneath player's boots for realistic material footsteps (wood crate vs container vs steel deck)
+  function detectFootSurface() {
+    if (me.y <= 0.15) return 'deck';
+    const hit = MapData.raycastMap(me.x, me.y + 0.12, me.z, 0, -1, 0, 0.45);
+    if (hit && hit.box) {
+      if (hit.box.mat === 'crate_wood') return 'wood';
+      if (hit.box.mat && hit.box.mat.startsWith('container_')) return 'container';
+    }
+    return 'deck';
   }
 
   // =========================================================================
@@ -1397,18 +1575,45 @@
       tryFire();
     }
 
-    // Crouch (C toggle OR Ctrl hold) + live posture HUD indicator
+    // Crouch (C toggle OR Ctrl hold) + Left/Right Tactical Lean (Q / E)
     const holdCtrl = !!(keys.ControlLeft || keys.ControlRight);
     const wantCrouch = holdCtrl || me.crouchToggled;
-    if (wantCrouch !== me.crouch) {
-      me.crouch = wantCrouch;
-      postureBadgeEl.classList.toggle('crouching', me.crouch);
-      postureBadgeEl.innerHTML = me.crouch
-        ? '<kbd>C</kbd>/<kbd>Ctrl</kbd> 下蹲中'
-        : '<kbd>C</kbd>/<kbd>Ctrl</kbd> 站立';
+    const prevCrouch = me.crouch;
+    me.crouch = wantCrouch;
+
+    // Classic CS Mid-Air Crouch-Jump Leg Tuck! (Tucking legs mid-air lifts feet +0.34m to vault tall boxes/containers)
+    if (!me.grounded && me.crouch && !prevCrouch && !me.airCrouched) {
+      me.y += 0.34;
+      me.eyeH -= 0.34;
+      me.airCrouched = true;
     }
+    if (me.grounded) me.airCrouched = false;
+
     const targetEye = me.crouch ? 1.12 : 1.62;
     me.eyeH += (targetEye - me.eyeH) * Math.min(1, dt * 14);
+
+    // Smooth Q (Left Lean = -1) / E (Right Lean = +1) with wall-clip prevention
+    const wantLean = pointerLocked ? ((keys.KeyE ? 1 : 0) - (keys.KeyQ ? 1 : 0)) : 0;
+    me.lean += (wantLean - me.lean) * Math.min(1, dt * 13);
+    if (Math.abs(me.lean) < 0.005) me.lean = 0;
+
+    const leanRightX = -Math.cos(me.yaw), leanRightZ = Math.sin(me.yaw);
+    let leanDist = me.lean * 0.46;
+    if (Math.abs(leanDist) > 0.01) {
+      const sign = Math.sign(leanDist);
+      const wallHit = MapData.raycastMap(me.x, me.y + me.eyeH, me.z, leanRightX * sign, 0, leanRightZ * sign, Math.abs(leanDist) + 0.24);
+      if (wallHit) leanDist = sign * Math.max(0, wallHit.dist - 0.24);
+    }
+    me.leanOffsetX = leanRightX * leanDist;
+    me.leanOffsetZ = leanRightZ * leanDist;
+
+    // Live posture + lean HUD indicator
+    const isLeaning = Math.abs(me.lean) > 0.25;
+    postureBadgeEl.classList.toggle('crouching', me.crouch || isLeaning);
+    if (me.lean < -0.25) postureBadgeEl.innerHTML = '<kbd>Q</kbd> 左探头' + (me.crouch ? '·蹲' : '');
+    else if (me.lean > 0.25) postureBadgeEl.innerHTML = '<kbd>E</kbd> 右探头' + (me.crouch ? '·蹲' : '');
+    else if (!me.grounded && me.crouch) postureBadgeEl.innerHTML = '<kbd>空格</kbd>+<kbd>Ctrl</kbd> 蹲跳中';
+    else postureBadgeEl.innerHTML = me.crouch ? '<kbd>C</kbd>/<kbd>Ctrl</kbd> 下蹲中' : '<kbd>C</kbd>/<kbd>Q</kbd><kbd>E</kbd> 站立';
 
     // WASD Movement
     let fwd = 0, strafe = 0;
@@ -1430,8 +1635,9 @@
     // Weapon-specific CS movement speeds + crisp counter-strafing ground friction
     let maxSpeed = 5.75;
     if (me.weapon === 'knife' || (w && w.grenade)) maxSpeed = 6.75;
+    else if (me.weapon === 'p90') maxSpeed = 6.25;
     else if (me.weapon === 'deagle') maxSpeed = 6.15;
-    else if (me.weapon === 'awp') maxSpeed = 5.05;
+    else if (me.weapon === 'awp' || me.weapon === 'rpg') maxSpeed = 4.95;
     if (me.crouch) maxSpeed = 2.85;
     else if (keys.ShiftLeft || keys.ShiftRight) maxSpeed = 3.25;
     else if (me.zoomStage > 0) maxSpeed = w && w.scopeStyle === 'sniper' ? 2.95 : 4.1;
@@ -1449,10 +1655,11 @@
     me.vx += (mx * maxSpeed - me.vx) * Math.min(1, accel * dt);
     me.vz += (mz * maxSpeed - me.vz) * Math.min(1, accel * dt);
 
-    // Jump
+    // Jump & Classic CS Crouch-Jump (holding Ctrl/C + Space gives extra vault clearance!)
     if (pointerLocked && keys.Space && me.grounded) {
-      me.vy = 7.55;
+      me.vy = me.crouch ? 8.35 : 7.55;
       me.grounded = false;
+      if (me.crouch) me.airCrouched = true;
     }
 
     // Gravity + AABB collision with Transport Ship + landing dip & sound
@@ -1465,22 +1672,27 @@
 
     if (me.grounded && !me.wasGrounded && prevVy < -3.5) {
       me.landDip = Math.min(1.0, Math.abs(prevVy) / 10.0);
-      sound.playFootstep();
+      sound.playFootstep(detectFootSurface(), true);
     }
     me.wasGrounded = me.grounded;
 
+    // Smooth 3D stair vertical interpolation + subtle lateral strafe camera banking
+    me.smoothY += (me.y - me.smoothY) * Math.min(1, dt * (me.grounded ? 18 : 28));
+    const targetStrafeRoll = (pointerLocked ? ((keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0)) : 0) * 0.026;
+    me.strafeRoll += (targetStrafeRoll - me.strafeRoll) * Math.min(1, dt * 10);
+
     if (me.y < -1.5) {
-      me.y = 0.05; me.vy = 0;
+      me.y = 0.05; me.smoothY = 0.05; me.vy = 0;
     }
 
-    // Walk bob & footsteps
+    // Walk bob & surface-aware footsteps
     const hSpeed = Math.hypot(me.vx, me.vz);
     if (me.grounded && hSpeed > 0.8) {
       me.bobPhase += dt * (me.crouch ? 6.5 : 10.5);
       me.stepTimer -= dt;
       if (me.stepTimer <= 0 && !keys.ShiftLeft && !me.crouch) {
-        sound.playFootstep();
-        me.stepTimer = 0.42;
+        sound.playFootstep(detectFootSurface(), false);
+        me.stepTimer = 0.40;
       }
     }
 
@@ -1498,7 +1710,7 @@
         type: 'move',
         x: me.x, y: me.y, z: me.z,
         yaw: me.yaw, pitch: me.pitch,
-        crouch: me.crouch, weapon: me.weapon,
+        crouch: me.crouch, lean: me.lean, weapon: me.weapon,
       });
     }
   }
@@ -1514,6 +1726,8 @@
       rp.z += dz * smooth;
       rp.yaw = M.lerpAngle(rp.yaw, rp.tyaw, smooth);
       rp.pitch = M.lerp(rp.pitch, rp.tpitch, smooth);
+      rp.lean = M.lerp(rp.lean || 0, rp.tlean || 0, smooth);
+      if (rp.flashTimer > 0) rp.flashTimer = Math.max(0, rp.flashTimer - dt);
     }
 
     for (let i = tracers.length - 1; i >= 0; i--) {
@@ -1529,13 +1743,19 @@
       p.x += p.vx * dt;
       p.y += p.vy * dt;
       p.z += p.vz * dt;
-      // Brass shell casings bounce off ship deck!
+      // Brass shell casings bounce off ship deck; blood droplets splatter onto deck!
       if (p.shell && p.y < 0.02) {
         p.y = 0.02;
         p.vy = -p.vy * 0.45;
         p.vx *= 0.65;
         p.vz *= 0.65;
+      } else if (p.blood && p.y <= 0.02) {
+        if (Math.random() < 0.28) addBloodDecal(p.x, 0.01, p.z, 0, 1, 0, 0.36 + Math.random() * 0.34);
+        particles.splice(i, 1);
       }
+    }
+    for (let i = 0; i < bloodDecals.length; i++) {
+      bloodDecals[i].age += dt;
     }
   }
 
@@ -1543,6 +1763,10 @@
     const curW = MapData.WEAPONS[me.weapon];
     return !!(me.zoomStage > 0 && curW && curW.scopeStyle && curW.scopeStyle !== 'ads');
   }
+
+  const fxMat = M.mat4();
+  let fpsFrames = 0;
+  let fpsLastCheck = performance.now();
 
   function renderFrame(now) {
     requestAnimationFrame(renderFrame);
@@ -1553,30 +1777,25 @@
     updateLocalPlayer(dt, now);
     updateRemotePlayersAndFX(dt);
 
-    // 1. Shadow Map Pass (2048x2048 PCF Soft Shadows)
-    renderer.beginShadowPass();
-    for (let i = 0; i < staticDrawItems.length; i++) {
-      if (staticDrawItems[i].castShadow) {
-        renderer.drawShadowBox(staticDrawItems[i].model);
-      }
-    }
-    for (const rp of remotePlayers.values()) {
-      window.ProceduralModels.renderCharacter(renderer, rp, timeSec, true);
-    }
-    for (const g of worldGrenades) {
-      window.ProceduralModels.renderWorldGrenade(renderer, g, timeSec, true);
-    }
-    renderer.endShadowPass();
-
-    // 2. Camera Selection (In-Game FPS vs Cinematic Lobby Orbit over Transport Ship)
-    let camPos, camYaw, camPitch, fovDeg;
+    // 1. Camera Selection (computed before passes for distance LOD + tactical lean offset & roll)
+    let camPos, camYaw, camPitch, fovDeg, camRoll = 0;
     if (inGame) {
+      const hSpd = Math.hypot(me.vx, me.vz);
+      const bobAmt = me.grounded ? Math.min(1, hSpd / 5.5) : 0;
+      const headBobY = Math.sin(me.bobPhase * 2.0) * 0.032 * bobAmt;
+      const headBobX = Math.cos(me.bobPhase) * 0.018 * bobAmt;
+      const rX = -Math.cos(me.yaw), rZ = Math.sin(me.yaw);
       const shakeX = cameraShake > 0 ? (Math.random() - 0.5) * cameraShake * 0.25 : 0;
       const shakeY = cameraShake > 0 ? (Math.random() - 0.5) * cameraShake * 0.25 : 0;
-      camPos = [me.x + shakeX, me.y + me.eyeH - me.landDip * 0.14 + shakeY, me.z];
+      camPos = [
+        me.x + me.leanOffsetX + rX * headBobX + shakeX,
+        me.smoothY + me.eyeH + headBobY - me.landDip * 0.14 - Math.abs(me.lean) * 0.08 + shakeY,
+        me.z + me.leanOffsetZ + rZ * headBobX,
+      ];
       camYaw = me.yaw + shakeX * 0.3;
       camPitch = me.pitch + shakeY * 0.3;
       fovDeg = me.currentFov;
+      camRoll = me.lean * 0.16 + me.strafeRoll;
     } else {
       const a = timeSec * 0.16;
       camPos = [Math.sin(a) * 24, 11.5 + Math.sin(a * 1.7) * 1.5, Math.cos(a) * 26];
@@ -1585,22 +1804,49 @@
       fovDeg = 64;
     }
 
-    // 3. Main Lit Pass (Sky + Animated Ocean + Transport Ship + Articulated Soldiers)
-    renderer.beginMainPass(camPos, camYaw, camPitch, fovDeg, timeSec);
-    for (let i = 0; i < staticDrawItems.length; i++) {
-      const it = staticDrawItems[i];
-      renderer.drawLitBox(it.model, it.mat, it.color, it.uvX, it.uvY);
-    }
+    // 2. Shadow Map Pass (1 static mega-batch draw call + dynamic soldiers/grenades)
+    renderer.beginShadowPass();
+    renderer.drawStaticShadows();
     for (const rp of remotePlayers.values()) {
-      window.ProceduralModels.renderCharacter(renderer, rp, timeSec, false);
+      window.ProceduralModels.renderCharacter(renderer, rp, timeSec, true);
+    }
+    for (const g of worldGrenades) {
+      window.ProceduralModels.renderWorldGrenade(renderer, g, timeSec, true);
+    }
+    for (const rk of worldRockets) {
+      window.ProceduralModels.renderWorldRocket(renderer, rk, true);
+    }
+    renderer.endShadowPass();
+
+    // 3. Main PBR Lit Pass (Sky + Ocean + Batched Transport Ship + LOD Articulated Soldiers)
+    renderer.beginMainPass(camPos, camYaw, camPitch, fovDeg, timeSec, camRoll);
+    renderer.drawStaticWorld();
+    for (const rp of remotePlayers.values()) {
+      const dist = Math.hypot(rp.x - camPos[0], rp.z - camPos[2]);
+      window.ProceduralModels.renderCharacter(renderer, rp, timeSec, false, dist);
     }
     for (const g of worldGrenades) {
       window.ProceduralModels.renderWorldGrenade(renderer, g, timeSec, false);
     }
+    for (const rk of worldRockets) {
+      window.ProceduralModels.renderWorldRocket(renderer, rk, false);
+      // Emit blazing exhaust smoke & orange sparks behind flying RPG warhead!
+      particles.push({
+        x: rk.x, y: rk.y, z: rk.z,
+        vx: (Math.random() - 0.5) * 0.8, vy: 0.35 + Math.random() * 0.4, vz: (Math.random() - 0.5) * 0.8,
+        size: 0.42, life: 0.55, maxLife: 0.55, color: [0.76, 0.78, 0.82], dark: true,
+      });
+      particles.push({
+        x: rk.x, y: rk.y, z: rk.z,
+        vx: (Math.random() - 0.5) * 1.4, vy: (Math.random() - 0.5) * 1.4, vz: (Math.random() - 0.5) * 1.4,
+        size: 0.14, life: 0.14, maxLife: 0.14, color: [1.0, 0.65, 0.18],
+      });
+      renderer.muzzleLight.pos = [rk.x, rk.y, rk.z];
+      renderer.muzzleLight.intensity = Math.max(renderer.muzzleLight.intensity, 6.5);
+    }
 
-    // 4. Additive FX Pass (Tracers & Bright Sparks)
-    const fxMat = M.mat4();
-    if (tracers.length > 0 || particles.length > 0) {
+    // 4. Additive FX Pass (Traveling Bullet Tracers & Sparks)
+    if (tracers.length > 0 || particles.length > 0 || muzzleStarTimer > 0) {
       renderer.beginFXPass(false);
       // High-speed traveling bullet tracer slug (streaks forward along trajectory!)
       for (const tr of tracers) {
@@ -1621,7 +1867,7 @@
         renderer.drawFXBox(fxMat, [tr.color[0], tr.color[1], tr.color[2], alpha], 'box');
       }
       for (const p of particles) {
-        if (p.dark) continue;
+        if (p.dark || p.blood) continue;
         if (p.shell) {
           M.fromTRS(fxMat, p.x, p.y, p.z, timeSec * 18, timeSec * 14, 0, 0.016, 0.016, 0.048);
           renderer.drawFXBox(fxMat, [p.color[0], p.color[1], p.color[2], 0.95]);
@@ -1631,68 +1877,126 @@
           renderer.drawFXBox(fxMat, [p.color[0], p.color[1], p.color[2], p.life / p.maxLife]);
         }
       }
-      if (muzzleStarTimer > 0 && inGame && me.alive && !hideViewmodelCheck()) {
-        const fwdX = Math.sin(camYaw) * Math.cos(camPitch);
-        const fwdY = Math.sin(camPitch);
-        const fwdZ = Math.cos(camYaw) * Math.cos(camPitch);
-        const rightX = -Math.cos(camYaw), rightZ = Math.sin(camYaw);
-        const mx = camPos[0] + fwdX * 0.95 + rightX * 0.16;
-        const my = camPos[1] + fwdY * 0.95 - 0.11;
-        const mz = camPos[2] + fwdZ * 0.95 + rightZ * 0.16;
-        M.fromTRS(fxMat, mx, my, mz, timeSec * 40, camYaw, timeSec * 30, 0.22, 0.06, 0.22);
-        renderer.drawFXBox(fxMat, [1.0, 0.85, 0.40, 0.92]);
-        M.fromTRS(fxMat, mx, my, mz, timeSec * 40, camYaw, timeSec * 30 + 1.57, 0.06, 0.22, 0.22);
-        renderer.drawFXBox(fxMat, [1.0, 0.95, 0.72, 0.92]);
-      }
       renderer.endFXPass();
     }
 
-    // 4b. Alpha-Blended Bullet Decals, Volumetric Smoke Clouds & Blast Smoke Pass
-    const hasDarkParticles = particles.some((p) => p.dark);
-    if (worldSmokes.length > 0 || hasDarkParticles || decals.length > 0) {
+    // 4a-bis. World-Space Procedural Starburst Muzzle Flashes on Firing Soldiers
+    let anyRemoteFlash = false;
+    for (const rp of remotePlayers.values()) { if (rp.flashTimer > 0 && rp.alive) { anyRemoteFlash = true; break; } }
+    if (anyRemoteFlash) {
+      renderer.beginFlashPass(false);
+      for (const rp of remotePlayers.values()) {
+        if (!rp.alive || !(rp.flashTimer > 0)) continue;
+        const fy = rp.y + (rp.crouch ? 0.98 : 1.32);
+        const fx = rp.x + Math.sin(rp.yaw) * 0.95 - Math.cos(rp.yaw) * 0.14;
+        const fz = rp.z + Math.cos(rp.yaw) * 0.95 + Math.sin(rp.yaw) * 0.14;
+        const silenced = rp.weapon === 'm4a1';
+        const sz = silenced ? 0.24 : (rp.weapon === 'awp' || rp.weapon === 'rpg' ? 0.62 : 0.44);
+        renderer.drawMuzzleFlash(fx, fy, fz, sz, rp.flashSeed * 2.1, rp.flashSeed, Math.min(1, rp.flashTimer / 0.045), silenced);
+      }
+      renderer.endFlashPass();
+    }
+
+    // 4b. Alpha-Blended Bullet Decals & Velocity-Stretched Airborne Blood Streaks
+    const hasBloodDrops = particles.some((p) => p.blood);
+    if (decals.length > 0 || hasBloodDrops) {
       renderer.beginFXPass(true);
       for (const dec of decals) {
         const sx = Math.abs(dec.nx) > 0.5 ? 0.01 : 0.09;
         const sy = Math.abs(dec.ny) > 0.5 ? 0.01 : 0.09;
         const sz = Math.abs(dec.nz) > 0.5 ? 0.01 : 0.09;
         M.fromTRS(fxMat, dec.x, dec.y, dec.z, 0, 0, 0, sx, sy, sz);
-        renderer.drawFXBox(fxMat, [0.06, 0.06, 0.07, 0.82]);
+        renderer.drawFXBox(fxMat, [0.06, 0.06, 0.07, 0.82], 'box');
       }
+      for (const p of particles) {
+        if (!p.blood) continue;
+        const ratio = p.life / p.maxLife;
+        const spd = Math.hypot(p.vx, p.vy, p.vz);
+        const yaw = Math.atan2(p.vx, p.vz);
+        const pitch = -Math.atan2(p.vy, Math.hypot(p.vx, p.vz) || 0.001);
+        const w = p.size * (0.18 + 0.14 * ratio);
+        const len = p.size * (1.1 + Math.min(2.0, spd * 0.26));
+        M.fromTRS(fxMat, p.x, p.y, p.z, pitch, yaw, 0, w, w, len);
+        renderer.drawFXBox(fxMat, [p.color[0] * 0.85, p.color[1], p.color[2], Math.min(0.88, ratio * 1.15)], 'sphere');
+      }
+      renderer.endFXPass();
+    }
+
+    // 4b-bis. Realistic Procedural Textured Blood Splatters on Walls, Containers, Crates & Deck!
+    if (bloodDecals.length > 0) {
+      renderer.beginDecalPass(camPos);
+      for (let i = 0; i < bloodDecals.length; i++) {
+        const bd = bloodDecals[i];
+        // Fresh arterial red darkens naturally slightly as it dries over 12 seconds
+        const dry = Math.min(1, (bd.age || 0) / 14);
+        const tint = [1.0 - dry * 0.28, 1.0 - dry * 0.35, 1.0 - dry * 0.30];
+        renderer.drawBloodDecal(bd.x, bd.y, bd.z, bd.nx, bd.ny, bd.nz, bd.size, bd.rot, bd.variant, 0.94, tint);
+      }
+      renderer.endDecalPass();
+    }
+
+    // 4c. Volumetric FBM Billboard Smoke Pass (Organic Turbulent Clouds + Explosion/RPG Smoke!)
+    const hasDarkParticles = particles.some((p) => p.dark);
+    if (worldSmokes.length > 0 || hasDarkParticles) {
+      // Collect all smoke puffs and sort back-to-front by distance from camera for crisp volumetric depth!
+      const puffs = [];
       for (const p of particles) {
         if (!p.dark) continue;
         const ratio = p.life / p.maxLife;
-        const s = p.size * (1.55 - ratio * 0.55);
-        M.fromTRS(fxMat, p.x, p.y, p.z, 0, 0, 0, s, s, s);
-        renderer.drawFXBox(fxMat, [p.color[0], p.color[1], p.color[2], ratio * 0.58], 'sphere');
+        const dx = p.x - camPos[0], dy = p.y - camPos[1], dz = p.z - camPos[2];
+        puffs.push({
+          x: p.x, y: p.y, z: p.z,
+          size: p.size * (1.85 - ratio * 0.75),
+          rot: p.x * 1.7 + timeSec * 0.4,
+          seed: (p.x * 3.1 + p.z * 2.3) % 19,
+          alpha: ratio * 0.72,
+          tint: p.color,
+          d2: dx * dx + dy * dy + dz * dz,
+        });
       }
-      // Volumetric Billowing 3D Sphere Smoke Cloud (sunlit top puffs + cool shaded core!)
-      const PUFF_OFFSETS = [
-        [ 0.0, 1.45,  0.0, 4.2, 0.84],
-        [-1.7, 1.25,  0.9, 3.5, 0.78], [ 1.7, 1.30, -0.9, 3.5, 0.82],
-        [ 0.9, 1.20,  1.7, 3.4, 0.76], [-0.9, 1.25, -1.7, 3.4, 0.80],
-        [-2.1, 1.05, -1.2, 3.0, 0.74], [ 2.1, 1.10,  1.2, 3.0, 0.80],
-        [ 0.5, 2.55, -0.4, 3.3, 0.90], [-0.6, 2.45,  0.6, 3.2, 0.88],
-        [ 1.3, 2.15,  1.1, 2.8, 0.86], [-1.3, 2.10, -1.1, 2.8, 0.84],
-        [ 0.0, 0.75,  0.0, 3.8, 0.70],
+
+      // 22-puff organic volumetric smoke dome per smoke grenade
+      const SMOKE_DOME = [
+        [ 0.0, 1.35,  0.0, 2.9], [ 0.0, 2.45,  0.0, 2.5], [ 0.0, 0.65,  0.0, 2.6],
+        [-1.6, 1.15,  0.8, 2.4], [ 1.6, 1.20, -0.8, 2.4], [ 0.8, 1.15,  1.6, 2.4], [-0.8, 1.20, -1.6, 2.4],
+        [-2.2, 0.95, -1.0, 2.2], [ 2.2, 1.00,  1.0, 2.2], [ 1.1, 0.95, -2.2, 2.2], [-1.1, 1.00,  2.2, 2.2],
+        [-1.2, 2.15,  1.0, 2.2], [ 1.2, 2.20, -1.0, 2.2], [ 1.0, 2.15,  1.2, 2.2], [-1.0, 2.20, -1.2, 2.2],
+        [-2.6, 1.10,  0.2, 2.0], [ 2.6, 1.10, -0.2, 2.0], [ 0.2, 1.10,  2.6, 2.0], [-0.2, 1.10, -2.6, 2.0],
+        [ 0.5, 2.95, -0.4, 2.0], [-0.5, 2.90,  0.5, 2.0], [ 0.0, 1.75,  0.0, 2.8],
       ];
+      const smokeTint = [0.92, 0.94, 0.96];
       for (const sm of worldSmokes) {
-        const grow = Math.min(1, (sm.age || 0) / 1200);
-        const fade = Math.min(1, (sm.rem || 0) / 2600);
-        const alpha = 0.74 * grow * fade;
-        if (alpha <= 0.01) continue;
-        for (let k = 0; k < PUFF_OFFSETS.length; k++) {
-          const po = PUFF_OFFSETS[k];
-          const swirl = timeSec * (0.35 + (k % 3) * 0.11) + k * 1.37;
-          const bx = sm.x + po[0] * grow + Math.sin(swirl) * 0.24;
-          const by = sm.y + po[1] * grow + Math.cos(swirl * 0.8) * 0.16;
-          const bz = sm.z + po[2] * grow + Math.cos(swirl) * 0.24;
-          const sz = po[3] * grow * (0.96 + Math.sin(swirl * 1.4) * 0.06);
-          const sh = po[4];
-          M.fromTRS(fxMat, bx, by, bz, 0, 0, 0, sz, sz * 0.86, sz);
-          renderer.drawFXBox(fxMat, [sh, sh + 0.02, sh + 0.04, alpha], 'sphere');
+        const grow = Math.min(1, (sm.age || 0) / 1350);
+        const easeGrow = 1 - Math.pow(1 - grow, 2.4);
+        const fade = Math.min(1, (sm.rem || 0) / 2800);
+        const baseAlpha = 0.86 * easeGrow * fade;
+        if (baseAlpha <= 0.01) continue;
+        for (let k = 0; k < SMOKE_DOME.length; k++) {
+          const po = SMOKE_DOME[k];
+          const swirl = timeSec * (0.28 + (k % 4) * 0.06) + k * 1.618;
+          const bx = sm.x + po[0] * easeGrow + Math.sin(swirl) * 0.26;
+          const by = sm.y + po[1] * easeGrow + Math.cos(swirl * 0.7) * 0.14;
+          const bz = sm.z + po[2] * easeGrow + Math.cos(swirl) * 0.26;
+          const dx = bx - camPos[0], dy = by - camPos[1], dz = bz - camPos[2];
+          puffs.push({
+            x: bx, y: by, z: bz,
+            size: po[3] * (0.45 + 0.55 * easeGrow),
+            rot: k * 0.9 + timeSec * (k % 2 ? 0.18 : -0.15),
+            seed: k * 2.31,
+            alpha: baseAlpha,
+            tint: smokeTint,
+            d2: dx * dx + dy * dy + dz * dz,
+          });
         }
       }
-      renderer.endFXPass();
+
+      puffs.sort((a, b) => b.d2 - a.d2);
+      renderer.beginSmokePass(camPos, timeSec);
+      for (let i = 0; i < puffs.length; i++) {
+        const pf = puffs[i];
+        renderer.drawSmokePuff(pf.x, pf.y, pf.z, pf.size, pf.rot, pf.seed, pf.alpha, pf.tint);
+      }
+      renderer.endSmokePass();
     }
 
     // 5. First-Person 3D Weapon Viewmodel Pass (hidden when inside full optic overlay)
@@ -1714,12 +2018,41 @@
         adsAmt: me.adsAmt,
         equipAmt: me.equipAmt,
         landDip: me.landDip,
+        clip: me.ammo[me.weapon] ? me.ammo[me.weapon].clip : 1,
+        heavyStab: lastKnifeHeavy,
       });
+
+      // Exact barrel-locked First-Person Procedural Starburst Muzzle Flash!
+      if (muzzleStarTimer > 0) {
+        const MUZZLE_OFFSETS = {
+          m4a1:    [0.215, -0.175, -1.24, 0.15, true],
+          ak47:    [0.215, -0.185, -1.16, 0.28, false],
+          awp:     [0.215, -0.170, -1.36, 0.36, false],
+          p90:     [0.215, -0.180, -0.82, 0.21, false],
+          shotgun: [0.215, -0.170, -1.18, 0.38, false],
+          rpg:     [0.235, -0.145, -1.35, 0.46, false],
+          deagle:  [0.200 * (1 - me.adsAmt), -0.155 + me.adsAmt * 0.125, -0.76, 0.26, false],
+        };
+        const mo = MUZZLE_OFFSETS[me.weapon];
+        if (mo) {
+          const intensity = Math.min(1, muzzleStarTimer / 0.032);
+          renderer.beginFlashPass(true);
+          renderer.drawMuzzleFlash(mo[0] + me.swayX, mo[1] + me.swayY, mo[2], mo[3] * (0.85 + 0.3 * intensity), muzzleFlashRot, muzzleFlashSeed, intensity, mo[4]);
+          renderer.endFlashPass();
+        }
+      }
     }
 
-    // 6. Radar Minimap
+    // 6. Radar Minimap & Live FPS/Draw-Call Counter
     if (inGame) {
       drawRadar(now);
+      fpsFrames++;
+      if (now - fpsLastCheck >= 500) {
+        const fps = Math.round((fpsFrames * 1000) / (now - fpsLastCheck));
+        perfBadgeEl.textContent = `${fps} FPS · ${renderer.drawCalls} DC`;
+        fpsFrames = 0;
+        fpsLastCheck = now;
+      }
     }
   }
 

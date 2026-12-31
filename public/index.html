@@ -44,6 +44,9 @@
       <div class="radar-label">运输船雷达</div>
     </div>
 
+    <!-- Live Performance Monitor -->
+    <div id="perfBadge">60 FPS</div>
+
     <!-- Kill Feed (Top Right) -->
     <div id="killFeed"></div>
 
@@ -114,7 +117,7 @@
 
     <!-- Controls Hint -->
     <div class="controls-hint">
-      WASD 移动 · 空格 跳 · C 切换蹲/Ctrl 按住蹲 · R 手动换弹 · 1-6/滚轮/Q 切武器 · 右键 倍镜 · Tab 战绩 · B 换枪/邀请
+      WASD 移动 · Q/E 左右探头 · 空格+Ctrl/C 蹲跳 · R 换弹 · 1-6/滚轮/F 切武器 · 右键 倍镜 · [ / ] 灵敏度 · Tab 战绩 · B 换枪
     </div>
   </div>
 
@@ -240,16 +243,24 @@
 
       <div class="form-row">
         <label>主武器配置</label>
-        <div class="btn-group" id="weaponSelect">
+        <div class="btn-grid-3" id="weaponSelect">
           <button class="choice-btn active" data-weapon="m4a1">M4A1-S</button>
           <button class="choice-btn" data-weapon="ak47">AK-47</button>
           <button class="choice-btn" data-weapon="awp">AWP 狙击</button>
+          <button class="choice-btn" data-weapon="p90">P90 冲锋</button>
+          <button class="choice-btn" data-weapon="shotgun">XM1014 霰弹</button>
+          <button class="choice-btn rpg-btn" data-weapon="rpg">RPG-7 火箭筒</button>
         </div>
       </div>
 
       <div class="form-row" id="botSliderRow">
         <label>AI 电脑补位 (每队: <span id="botCountVal">3</span> 人)</label>
         <input id="botCountSlider" type="range" min="0" max="5" value="3" />
+      </div>
+
+      <div class="form-row">
+        <label>鼠标灵敏度 (<span id="sensVal">1.00</span> · 游戏内按 <kbd>[</kbd> / <kbd>]</kbd> 实时微调)</label>
+        <input id="sensSlider" type="range" min="0.2" max="3.0" step="0.05" value="1.0" />
       </div>
 
       <div id="lobbyError" class="lobby-error hidden"></div>
